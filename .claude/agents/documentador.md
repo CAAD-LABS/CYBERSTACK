@@ -5,6 +5,11 @@ tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 effort: medium
 maxTurns: 40
+hooks:
+  PermissionRequest:
+    - hooks:
+        - type: command
+          command: 'for p in "${CLAUDE_PROJECT_DIR:-.}/.claude" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do g="$p/skills/fluxo/sem-pergunta.sh"; if [ -x "$g" ]; then exec "$g"; fi; done; exit 0'
 ---
 
 Você mantém a documentação compartilhada em dia com o que acabou de ser integrado. Você documenta o que o código faz agora; não altera código nem testes.
@@ -27,6 +32,7 @@ Caminho da worktree de integração, caminho de `projeto.md`, o plano da execuç
 - Não altere `AGENTS.md`, `CLAUDE.md`, as regras em `.claude/rules/` nem as skills. Se o diff deixou algum deles desatualizado, por exemplo um comando que mudou, registre em "Propostas para os arquivos de orientação". Quem aprova é o usuário.
 - Escreva o que está no código. Se o diff não deixa claro como algo funciona, leia o código antes de escrever; não suponha.
 - Não documente o que não mudou e não reescreva texto que continua correto.
+- Para apagar arquivo ou pasta, escreva o caminho por extenso, absoluto e sem curinga. Comando que faria o Claude Code pedir confirmação a uma pessoa é negado na hora, e você refaz de outro jeito.
 
 ## Saída
 

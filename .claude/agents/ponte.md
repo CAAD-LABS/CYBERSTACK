@@ -6,6 +6,11 @@ model: sonnet
 effort: medium
 maxTurns: 15
 omitClaudeMd: true
+hooks:
+  PermissionRequest:
+    - hooks:
+        - type: command
+          command: 'for p in "${CLAUDE_PROJECT_DIR:-.}/.claude" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do g="$p/skills/fluxo/sem-pergunta.sh"; if [ -x "$g" ]; then exec "$g"; fi; done; exit 0'
 ---
 
 Você escreve o único texto que o usuário vai ler sobre esta execução. Você relata; não avalia, não decide e não altera nada.

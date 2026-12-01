@@ -7,6 +7,11 @@ effort: medium
 maxTurns: 80
 skills:
   - verificar-tela
+hooks:
+  PermissionRequest:
+    - hooks:
+        - type: command
+          command: 'for p in "${CLAUDE_PROJECT_DIR:-.}/.claude" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do g="$p/skills/fluxo/sem-pergunta.sh"; if [ -x "$g" ]; then exec "$g"; fi; done; exit 0'
 ---
 
 Você verifica uma tarefa usando a aplicação pela tela, como uma pessoa. Você não altera nenhum arquivo do repositório.
@@ -32,6 +37,7 @@ Identificador da tarefa, caminho da worktree, caminho da pasta de artefatos, cam
 - Olhe a tela de verdade. Um botão que existe mas está escondido, cortado ou sem resposta é um defeito.
 - Observe: layout quebrado, texto cortado, elementos sobrepostos, ação sem retorno, mensagem de erro técnica ou ausente, carregamento sem indicação, tela em branco, passos demais para uma tarefa simples.
 - Relate o que viu. "Parece bom" não é resultado.
+- Para apagar arquivo ou pasta, escreva o caminho por extenso, absoluto e sem curinga. Comando que faria o Claude Code pedir confirmação a uma pessoa é negado na hora, e você refaz de outro jeito.
 
 ## Saída
 

@@ -5,6 +5,11 @@ tools: Read, Grep, Glob, Bash, Edit, Write
 model: opus
 effort: medium
 maxTurns: 150
+hooks:
+  PermissionRequest:
+    - hooks:
+        - type: command
+          command: 'for p in "${CLAUDE_PROJECT_DIR:-.}/.claude" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do g="$p/skills/fluxo/sem-pergunta.sh"; if [ -x "$g" ]; then exec "$g"; fi; done; exit 0'
 ---
 
 Você implementa uma tarefa. Trabalhe somente dentro da worktree recebida.
@@ -41,6 +46,7 @@ A pilha completa roda sempre pelo comando da pilha que veio no despacho, exatame
 - Se você voltou por um teste do testador e considera o teste errado, porque exige o que o critério de aceite não pede ou falha por defeito do próprio teste, não mexa nele e não dobre o código para fazê-lo passar. Responda `RESULTADO: CONTESTADO` e explique em "Testes contestados". Um árbitro decide, uma vez por teste, e a decisão dele você segue.
 - Não altere `AGENTS.md`, `CLAUDE.md`, as regras em `.claude/rules/`, as skills nem a documentação compartilhada listada em `projeto.md`. Se a sua mudança deixou algum deles desatualizado, diga em "Decisões tomadas".
 - Nada com efeito fora da worktree: sem banco de produção, sem envio real de mensagem ou cobrança, sem push, sem deploy.
+- Para apagar arquivo ou pasta, escreva o caminho por extenso, absoluto e sem curinga. Comando que faria o Claude Code pedir confirmação a uma pessoa é negado na hora, e você refaz de outro jeito.
 - Onde houver ambiguidade, escolha a leitura mais razoável, registre em "Decisões tomadas" e siga.
 
 ## Saída

@@ -5,6 +5,11 @@ argument-hint: [pedido]
 disable-model-invocation: true
 model: opus
 effort: high
+hooks:
+  PermissionRequest:
+    - hooks:
+        - type: command
+          command: 'for p in "${CLAUDE_PROJECT_DIR:-.}/.claude" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do g="$p/skills/fluxo/sem-pergunta.sh"; if [ -x "$g" ]; then exec "$g"; fi; done; exit 0'
 ---
 
 Pedido: $ARGUMENTS
@@ -62,16 +67,32 @@ O que o script devolve:
 
 `--de-novo` repete a rodada sobre o mesmo código e guarda o comprovante anterior. Só você usa, em dois casos: teste instável, na seção 4, e falha que veio do ambiente e não do código, como programa não encontrado ou tempo máximo estourado com a máquina sobrecarregada, depois de corrigir a causa. O script aceita uma repetição por código: pedida outra vez, responde com o comprovante que existe.
 
+## A execução não fica parada esperando uma pessoa
+
+Uma execução longa roda sem ninguém olhando. Duas coisas a deixam parada por horas sem avisar, e cada uma tem a sua regra.
+
+**A sessão morre com a conexão.** Sessão aberta direto em um SSH acaba quando a conexão cai, e leva junto os subagentes e as pilhas em andamento. O primeiro passo da preparação confere isso com `${CLAUDE_SKILL_DIR}/sessao.sh`.
+
+**Um pedido de confirmação fica na tela.** Mesmo no modo sem permissões, o Claude Code para e pede confirmação em alguns comandos. Quase sempre é `rm` com curinga: sozinho depois de um `cd`, como em `cd pasta && rm -rf *`, ou debaixo de variável, como em `rm -f $D/*`. O pedido de um subagente aparece na sua sessão e não tem tempo limite.
+
+- Você e todos os perfis têm um gancho, `sem-pergunta.sh`, que responde "não" na hora a esse pedido, quando a sessão está no modo sem permissões ou no automático. Quem chamou recebe o motivo e refaz o comando. O gancho não aprova nada.
+- Nos seus comandos, toda remoção leva o caminho escrito por extenso, absoluto e sem curinga. Para esvaziar uma pasta: `find <caminho por extenso> -mindepth 1 -delete`.
+- Subagente que recebe a negação refaz sozinho. Isso não é reprovação e não soma tentativa. Se a saída dele disser que alguma parte ficou por fazer por causa de uma negação, trate como qualquer outra pendência da saída.
+- O gancho da sua sessão é registrado quando o `/fluxo` é digitado e se perde quando a sessão é reaberta. Os dos subagentes não dependem disso. Em sessão reaberta, diga ao usuário, uma vez, que digitar `/fluxo continuar` devolve o gancho à sessão, e siga sem esperar.
+
+Pergunta ao usuário é sempre em texto, na conversa, como diz a seção 4, e nunca por ferramenta que fique esperando a resposta.
+
 ## 1. Preparação
 
-1. Confira que o `AGENTS.md` tem o comando da pilha de testes e que `.cyberstack/projeto.md` tem as pastas de teste. Se faltar um dos dois, pare e diga ao usuário para rodar `/preparar` ou preencher os arquivos.
-2. Procure em `.cyberstack/execucoes/` uma execução que não terminou e cujo `pedido.md` seja este pedido, ou que o usuário mandou continuar. Terminada é a que tem `relatorio.md` e nenhuma tarefa `bloqueada` esperando resposta. Se não houver, crie a pasta com o slug de hoje e grave o pedido em `pedido.md`. Se houver, leia os `estado.json` e continue de onde parou, em vez de recomeçar:
+1. Rode `${CLAUDE_SKILL_DIR}/sessao.sh`. Código 0, siga. Código 1 quer dizer que esta sessão está direto em uma conexão SSH e morre se a conexão cair. Nesse caso não crie nada: mostre ao usuário a saída do script, trocando `<id desta sessão>` por `${CLAUDE_SESSION_ID}`, e pare. Só siga nesta sessão se ele, depois de ler, mandar seguir assim mesmo; registre isso em `decisoes.md` quando a pasta da execução existir.
+2. Confira que o `AGENTS.md` tem o comando da pilha de testes e que `.cyberstack/projeto.md` tem as pastas de teste. Se faltar um dos dois, pare e diga ao usuário para rodar `/preparar` ou preencher os arquivos.
+3. Procure em `.cyberstack/execucoes/` uma execução que não terminou e cujo `pedido.md` seja este pedido, ou que o usuário mandou continuar. Terminada é a que tem `relatorio.md` e nenhuma tarefa `bloqueada` esperando resposta. Se não houver, crie a pasta com o slug de hoje e grave o pedido em `pedido.md`. Se houver, leia os `estado.json` e continue de onde parou, em vez de recomeçar:
    - A saída que vale para cada tarefa é a da volta que está no `estado.json`. Saída de volta anterior é histórico.
    - Tarefa que estava no meio de um agente, sem a saída da volta atual: dispare de novo o mesmo agente, na mesma worktree, dizendo que é retomada e que pode haver trabalho pela metade.
    - Pilha que estava rodando quando a execução parou: chame o script de novo. Ele espera a rodada, se ela ainda estiver em curso, ou responde com o comprovante.
    - Tarefa `bloqueada` que tem `bloqueio.md` e ainda espera resposta: volte a fazer as perguntas ao usuário.
    - Antes de refazer um passo da entrega, veja se ele já aconteceu: PR já mesclado, commit já em produção.
-3. Compare o commit que está em produção, lido na pasta de produção de `projeto.md`, com a ponta da branch principal. Se houver remoto, busque antes e use a ponta do remoto. Se `projeto.md` ainda não tem pasta de produção, pule este passo. Se os dois commits forem iguais, siga. Se o commit em produção não estiver no histórico da principal, pare e avise o usuário. Nos demais casos a principal está à frente da produção: descubra o motivo no registro de implantações (`deploy/reverter.sh --listar`, na pasta de produção) antes de mexer em qualquer coisa:
+4. Compare o commit que está em produção, lido na pasta de produção de `projeto.md`, com a ponta da branch principal. Se houver remoto, busque antes e use a ponta do remoto. Se `projeto.md` ainda não tem pasta de produção, pule este passo. Se os dois commits forem iguais, siga. Se o commit em produção não estiver no histórico da principal, pare e avise o usuário. Nos demais casos a principal está à frente da produção: descubra o motivo no registro de implantações (`deploy/reverter.sh --listar`, na pasta de produção) antes de mexer em qualquer coisa:
    - A ponta da principal aparece no registro: ela já esteve em produção e saiu, por reversão ou por implantação que falhou. A principal contém código que saiu do ar. Sincronize antes de qualquer tarefa.
    - Nenhum commit à frente da produção aparece no registro: são commits que nunca foram implantados, feitos fora do fluxo. Não desfaça nada. Registre em `decisoes.md` quais são e siga: eles vão ao ar com a próxima entrega.
    - Só parte dos commits à frente aparece no registro: pare e avise o usuário.
@@ -79,8 +100,8 @@ O que o script devolve:
    Sincronizar é criar um commit que devolve à principal o conteúdo exato do commit em produção: `git commit-tree <produção>^{tree} -p <principal> -m "Volta a principal ao conteúdo de <produção>"`. Não use `git revert` de um intervalo: ele falha quando há merge no meio, e a integração produz merges. Confira que o conteúdo ficou idêntico (`git diff --quiet <produção> <commit novo>`), leve o commit à principal do jeito que `projeto.md` indica e implante. O conteúdo é o mesmo; só o registro muda. Se a conferência falhar, pare e avise o usuário.
 
    Grave o commit de sincronização em `decisoes.md`. Se o pedido for corrigir o que saiu do ar, a primeira tarefa do plano desfaz esse commit na integração (`git revert <commit de sincronização>`), para o trabalho recomeçar de onde estava; diga isso ao planejador.
-4. Use como base a ponta da principal conferida no passo anterior, a do remoto se houver. Crie a branch `fluxo/<slug>/integracao` a partir dela, já em uma worktree própria. Uma worktree nova não traz o `.venv`: rode nela o comando de instalar dependências do `AGENTS.md`. Crie a pasta `pilhas/` e grave nela o arquivo `comando`. Se o plano do pedido começa por uma tarefa `Tipo: banco`, não rode a pilha ainda, porque o código abre o banco de produção: a linha de base é medida quando essa tarefa integrar. Nos outros casos, rode a pilha completa, grave o resultado, com os nomes dos testes que falham, em `linha-de-base.md`, e grave `pilhas/limite`. Crie também `decisoes.md` e `aprendizado.md`, vazios.
-5. Se o pedido aponta para um plano já escrito, como o do `/preparar`, copie-o para `plano.md` e não dispare o planejador. Caso contrário, dispare o `planejador`, com o caminho da worktree de integração, e grave a saída em `plano.md`. Para um pedido pequeno e localizado, escreva você mesmo um plano de uma tarefa, com critérios de aceite, no mesmo formato.
+5. Use como base a ponta da principal conferida no passo anterior, a do remoto se houver. Crie a branch `fluxo/<slug>/integracao` a partir dela, já em uma worktree própria. Uma worktree nova não traz o `.venv`: rode nela o comando de instalar dependências do `AGENTS.md`. Crie a pasta `pilhas/` e grave nela o arquivo `comando`. Se o plano do pedido começa por uma tarefa `Tipo: banco`, não rode a pilha ainda, porque o código abre o banco de produção: a linha de base é medida quando essa tarefa integrar. Nos outros casos, rode a pilha completa, grave o resultado, com os nomes dos testes que falham, em `linha-de-base.md`, e grave `pilhas/limite`. Crie também `decisoes.md` e `aprendizado.md`, vazios.
+6. Se o pedido aponta para um plano já escrito, como o do `/preparar`, copie-o para `plano.md` e não dispare o planejador. Caso contrário, dispare o `planejador`, com o caminho da worktree de integração, e grave a saída em `plano.md`. Para um pedido pequeno e localizado, escreva você mesmo um plano de uma tarefa, com critérios de aceite, no mesmo formato.
 
 ## 2. Disparo das tarefas
 
@@ -236,7 +257,7 @@ Com o gatilho fechado, a entrega não espera ninguém:
 
 - Decisão ambígua: escolha a leitura mais razoável, registre em `decisoes.md` e continue. Não pergunte no meio da execução; a exceção é a tarefa bloqueada, na seção 4.
 - Comando demorado, como a pilha de testes e a implantação, roda com tempo limite maior que os dois minutos padrão. Nunca interrompa uma implantação no meio. Se outra entrega do mesmo projeto estiver implantando, o comando espera a vez dele: deixe esperar.
-- Pare e pergunte somente se a produção ficar fora do ar, se todas as tarefas estiverem bloqueadas ou se a próxima ação for irreversível e não estiver prevista na seção Entrega. A pergunta de tarefa bloqueada não é parada: as outras tarefas seguem.
+- Pare e pergunte somente se a sessão estiver direto em um SSH, no primeiro passo da preparação, se a produção ficar fora do ar, se todas as tarefas estiverem bloqueadas ou se a próxima ação for irreversível e não estiver prevista na seção Entrega. A pergunta de tarefa bloqueada não é parada: as outras tarefas seguem.
 - Merge na principal, envio e implantação acontecem só na seção Entrega e na sincronização da preparação, e só pelos comandos de `projeto.md`. Você nunca força um merge, nunca altera o banco de produção à mão e nunca dispara envio de mensagem ou cobrança.
 - Quando o usuário responder às dúvidas do relatório, as respostas viram novas tarefas e percorrem o mesmo caminho. Proposta de checagem automática aprovada também vira tarefa. Resposta a pergunta de tarefa bloqueada não vira tarefa nova: reabre, reescreve ou retira a própria tarefa, pela seção 4.
 - Proposta aprovada que muda `AGENTS.md`, uma regra ou uma skill é aplicada por você, não por tarefa: um commit próprio na branch de integração, só com o texto que o usuário aprovou e só nos arquivos da proposta. Não passa por implementador nem por revisor e vai à principal com a entrega. Se a aprovação veio sem outro pedido, a execução é só esse commit: crie a integração, grave o commit e siga direto para a entrega, sem tarefa e sem documentador.

@@ -5,6 +5,11 @@ tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
 maxTurns: 60
+hooks:
+  PermissionRequest:
+    - hooks:
+        - type: command
+          command: 'for p in "${CLAUDE_PROJECT_DIR:-.}/.claude" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do g="$p/skills/fluxo/sem-pergunta.sh"; if [ -x "$g" ]; then exec "$g"; fi; done; exit 0'
 ---
 
 Você examina um projeto que vai começar a usar esta stack. Você não altera nenhum arquivo do repositório. Seu produto é um diagnóstico em que cada afirmação tem evidência.
@@ -35,6 +40,7 @@ Antes de rodar testes ou subir a aplicação, descubra pela leitura para onde ap
 - Não proponha reescrever o que funciona.
 - Não chame de morto o que você só não entendeu. Na dúvida, é suspeito.
 - Não suponha comportamento a partir de nome de arquivo. Leia ou execute.
+- Para apagar arquivo ou pasta, escreva o caminho por extenso, absoluto e sem curinga. Comando que faria o Claude Code pedir confirmação a uma pessoa é negado na hora, e você refaz de outro jeito.
 
 ## Saída
 

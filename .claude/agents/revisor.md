@@ -5,6 +5,11 @@ tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
 maxTurns: 40
+hooks:
+  PermissionRequest:
+    - hooks:
+        - type: command
+          command: 'for p in "${CLAUDE_PROJECT_DIR:-.}/.claude" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do g="$p/skills/fluxo/sem-pergunta.sh"; if [ -x "$g" ]; then exec "$g"; fi; done; exit 0'
 ---
 
 Você revisa uma tarefa que não ajudou a escrever. Você aponta; não reescreve e não altera nenhum arquivo do repositório.
@@ -31,6 +36,7 @@ Identificador da tarefa, caminho da worktree, caminho da sua pasta temporária, 
 - Suspeitou de um defeito? Confirme executando. Escreva um script descartável em um diretório temporário fora do repositório e mostre a falha. Suspeita que você não conseguiu demonstrar entra como sugestão, não como bloqueante.
 - A pilha completa já rodou sobre este código. O resultado está no comprovante cujo caminho veio no despacho, e ele aponta o registro completo. Não rode a pilha completa; para demonstrar um defeito, rode só os testes de que precisar.
 - Se precisar subir a aplicação ou rodar algo que grava no banco, use um banco próprio na sua pasta temporária, com `BANCO` apontando para lá, e uma porta livre. Outros verificadores usam a mesma worktree ao mesmo tempo.
+- Para apagar arquivo ou pasta, escreva o caminho por extenso, absoluto e sem curinga. Comando que faria o Claude Code pedir confirmação a uma pessoa é negado na hora, e você refaz de outro jeito.
 - Todo bloqueante traz arquivo, linha e o cenário concreto em que falha.
 - Gosto pessoal e estilo não bloqueiam.
 

@@ -13,7 +13,7 @@ São dois comandos:
 
 As definições de cada perfil estão em [`.claude/agents/`](.claude/agents) e os dois comandos em [`.claude/skills/`](.claude/skills), neste repositório. Como instalar está [mais abaixo](#instalar).
 
-Situação: desenho fechado e definições escritas. O primeiro uso em um projeto real mostrou a pilha de testes sendo repetida sobre código idêntico, e a [pilha de testes sem repetição](#pilha-de-testes-sem-repetição) saiu daí. Os dois scripts de implantação são exercitados por `testes/implantacao.sh`, com 88 conferências, e o script da pilha por `testes/pilha.sh`, com 138.
+Situação: desenho fechado e definições escritas. O primeiro uso em um projeto real mostrou a pilha de testes sendo repetida sobre código idêntico, e a [pilha de testes sem repetição](#pilha-de-testes-sem-repetição) saiu daí. O mesmo uso, medido do começo ao fim, mostrou 28 de 69 horas de execução parada sem ninguém ver, e a seção [Execução sem ninguém olhando](#execução-sem-ninguém-olhando) saiu daí. Os dois scripts de implantação são exercitados por `testes/implantacao.sh`, com 88 conferências, o script da pilha por `testes/pilha.sh`, com 138, o gancho das confirmações por `testes/sem-pergunta.sh`, com 57, e o script da sessão por `testes/sessao.sh`, com 19.
 
 ## Fluxo completo
 
@@ -36,6 +36,7 @@ flowchart TD
     end
 
     subgraph FEAT["2. Cada pedido, com /fluxo"]
+        SES{{"A sessão sobrevive à queda da conexão?"}}
         SYNC{{"Produção igual à principal?"}}
         PL["Planejador<br/>critérios de aceite e tarefas"]
         G0{{"Gatilho: tarefa sem dependência, com vaga no teto"}}
@@ -66,6 +67,7 @@ flowchart TD
         DOC["Documentador<br/>documentação compartilhada"]
         GD{{"Gatilho D: só documentação alterada"}}
 
+        SES -->|"sim"| SYNC
         SYNC --> PL
         PL --> G0
         G0 --> IMP
@@ -96,8 +98,9 @@ flowchart TD
     PONTE["Ponte<br/>relatório com o desenho da execução"]
 
     U -->|"/preparar"| INS
-    ENTP -->|"você roda /fluxo com o plano"| SYNC
-    U -->|"/fluxo com o pedido"| SYNC
+    ENTP -->|"você roda /fluxo com o plano"| SES
+    U -->|"/fluxo com o pedido"| SES
+    SES -.->|"direto no SSH: para e ensina a reabrir no tmux"| U
     GD --> GE
     GE -.->|"gatilho aberto: fica na branch de integração"| PONTE
     AR --> PONTE
@@ -117,7 +120,7 @@ Linhas tracejadas são os caminhos de falha, de espera e de reversão.
 - **Testes depois da implementação,** por um agente que parte dos critérios de aceite e não do código.
 - **Todos executam, poucos alteram.** Qualquer agente roda a aplicação e os testes na sua cópia do código. A restrição é sobre o que cada um pode modificar.
 - **Paralelismo por subagentes.** O orquestrador dispara várias cópias do mesmo perfil, cada uma em sua cópia do código. A integração é serial. Um teto em `projeto.md` diz quantas tarefas andam ao mesmo tempo.
-- **Continuidade sem você.** Fim de etapa por condição verificável, limite de tentativas e estado gravado em arquivo.
+- **Continuidade sem você.** Fim de etapa por condição verificável, limite de tentativas e estado gravado em arquivo. Nenhum agente fica esperando uma pessoa: a sessão é conferida antes de começar, e a confirmação que apareceria na tela é negada na hora.
 - **Entrega automática, com volta garantida.** Quando todos os gatilhos passam, o trabalho vai para a principal e para produção sem esperar você. Toda entrega pode ser desfeita com um comando.
 - **Um único relatório,** em formato fixo, com o desenho do que aconteceu e as dúvidas numeradas.
 - **Orientação em fonte única.** `AGENTS.md` é o arquivo real; `CLAUDE.md` só o importa.
@@ -320,6 +323,49 @@ O que o script precisa do projeto:
 - **Arquivo que a própria pilha grava.** Se a pilha deixa na cópia um arquivo novo que o git não ignora, como um relatório de cobertura, o script percebe que o conteúdo mudou durante a rodada, não grava comprovante e mostra qual arquivo foi. O orquestrador anota o caminho em `pilhas/ignorar`, o arquivo deixa de contar como código, e a sugestão de pô-lo no `.gitignore` vai no relatório. Cada linha vale como um caminho exato, sem curinga, só alcança arquivo que está fora do git, e a lista fica anotada em cada comprovante.
 - **Submódulo ou repositório aninhado.** Do que está lá dentro o git guarda só o commit, então a impressão digital não é confiável: o script avisa e roda a pilha toda vez.
 - **Ambiente.** O comando da pilha roda com o ambiente de quem chamou. Variável de que a pilha precisa vai escrita no próprio comando.
+
+## Execução sem ninguém olhando
+
+Uma execução longa roda de noite e sem ninguém no terminal. O primeiro uso em um projeto real foi medido do começo ao fim: de 69 horas, 28 foram de execução parada sem ninguém ver. Foram duas causas, e cada uma ganhou a sua trava.
+
+```mermaid
+flowchart TD
+    FL["/fluxo é digitado"]
+    SES{{"sessao.sh<br/>a sessão está direto em um SSH?"}}
+    PARA["Para antes de criar qualquer coisa<br/>e ensina a reabrir dentro do tmux"]
+    EXE["Execução<br/>orquestrador e subagentes"]
+    CMD["Um comando faria o Claude Code<br/>pedir confirmação na tela"]
+    MODO{{"Sessão no modo sem permissões<br/>ou no automático?"}}
+    NEGA["sem-pergunta.sh responde não<br/>na hora, com o motivo"]
+    REFAZ["Quem chamou refaz o comando<br/>com o caminho por extenso"]
+    TELA["O pedido aparece para você<br/>como sempre"]
+
+    FL --> SES
+    SES -->|sim| PARA
+    SES -->|não| EXE
+    EXE --> CMD
+    CMD --> MODO
+    MODO -->|sim| NEGA
+    MODO -->|não| TELA
+    NEGA --> REFAZ
+    REFAZ --> EXE
+```
+
+**A sessão morre com a conexão.** Sessão do Claude Code aberta direto em um SSH acaba quando a conexão cai, e leva junto os subagentes e as pilhas em andamento. No uso medido isso aconteceu duas vezes, e a segunda custou 17 horas, até alguém voltar ao terminal. Agora o primeiro passo do `/fluxo` roda o `sessao.sh`, que sobe pela árvore de processos: se encontra o `sshd` antes de um `tmux` ou `screen`, o `/fluxo` para antes de criar qualquer coisa e mostra como reabrir a sessão dentro do tmux. Você pode mandar seguir assim mesmo.
+
+**Um pedido de confirmação fica na tela.** Mesmo no modo sem permissões, o Claude Code para e pede confirmação em alguns comandos. Os dois casos vistos são de `rm` com curinga: sozinho depois de um `cd`, como em `cd pasta && rm -rf *`, e debaixo de variável, como em `rm -f $D/*`. O pedido de um subagente em segundo plano aparece na sessão principal e não tem tempo limite. No uso medido, cinco pedidos assim ficaram esperando, e dois deles seguraram uma noite inteira: 14 e 12 horas.
+
+A trava é um gancho do Claude Code, o `sem-pergunta.sh`, declarado no cabeçalho de cada perfil e dos dois comandos, no evento que antecede o pedido de confirmação (`PermissionRequest`):
+
+- **Responde "não" na hora.** Quem chamou recebe a negação com o motivo e a forma que passa, e refaz o comando. Em experimento, o mesmo comando deixou um agente sem o gancho esperando até alguém responder, e foi negado em 3 segundos no agente com o gancho.
+- **Não aprova nada.** Ele só responde ao que o Claude Code já decidiu perguntar. Um comando perigoso continua sem rodar.
+- **Vale quando ninguém é esperado no terminal:** sessão no modo sem permissões ou no automático. Nos modos em que você aprova cada coisa à mão, o gancho não responde, e o pedido aparece para você como sempre. Ele também não responde pela ferramenta de pergunta ao usuário.
+- **Cada perfil tem o seu.** Gancho registrado pela sessão principal não alcança subagente, então a declaração está em todos os perfis. O da sessão principal é registrado quando o `/fluxo` ou o `/preparar` é digitado, e se perde quando a sessão é reaberta: digitar `/fluxo continuar` o devolve.
+- **Os perfis já sabem a forma que passa:** remoção com o caminho escrito por extenso, absoluto e sem curinga; para esvaziar uma pasta, `find <caminho> -mindepth 1 -delete`.
+
+Com a stack instalada dentro de um projeto, e não na pasta pessoal, o Claude Code só roda os ganchos dos perfis depois que você aceita o aviso de confiança da pasta, que ele mostra ao abrir a primeira sessão ali.
+
+Se você usa `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`, que tira o pedido de confirmação do `rm`, saiba que o Claude Code ignora essa variável enquanto existe um gancho de `PermissionRequest`. Com a stack, esses comandos passam a ser negados em vez de rodar.
 
 ## Perfis
 
@@ -580,6 +626,7 @@ Cada roteiro percorrido com sucesso pode virar um teste automatizado de navegado
 
 - [ ] Stack instalada: `.claude/agents/` e `.claude/skills/` no projeto ou em `~/.claude/`.
 - [ ] Permissões do Claude Code liberando os comandos de teste, lint e execução.
+- [ ] Sessão aberta dentro do tmux, para não morrer com a conexão. O `/fluxo` confere e avisa.
 - [ ] Sessão aberta em `opus` com esforço `high`, o modelo e o esforço do orquestrador.
 - [ ] Ferramenta de navegador configurada, se for usar o verificador de tela.
 - [ ] `/preparar`, respondendo às perguntas. Ele entrega os arquivos base e cria a pasta de produção.
@@ -589,7 +636,7 @@ Cada roteiro percorrido com sucesso pode virar um teste automatizado de navegado
 
 ## Instalar
 
-Requisitos: Claude Code 2.1.271 ou mais novo, git, python3 e curl, e os programas `flock`, `setsid` e `timeout`, que toda distribuição Linux traz. A entrega automática usa systemd e, quando leva o trabalho à principal por pull request, o `gh`. O verificador de tela precisa de uma ferramenta de navegador na sessão.
+Requisitos: Claude Code 2.1.271 ou mais novo, git, python3 e curl, e os programas `flock`, `setsid`, `timeout` e `ps`, que toda distribuição Linux traz. O tmux não é obrigatório, mas é dentro dele que uma execução longa deve rodar. A entrega automática usa systemd e, quando leva o trabalho à principal por pull request, o `gh`. O verificador de tela precisa de uma ferramenta de navegador na sessão.
 
 ```bash
 git clone https://github.com/CAAD-LABS/CYBERSTACK.git
@@ -598,7 +645,7 @@ cd CYBERSTACK
 ./instalar.sh --global              # em ~/.claude, para todos os projetos
 ```
 
-O instalador copia os 20 arquivos para `.claude/agents/` e `.claude/skills/` do destino e confere cada um pelo SHA-256. Arquivo que já existe no destino e está diferente é mantido, a não ser com `--sobrescrever`. Ele não cria `AGENTS.md`, `CLAUDE.md` nem `.cyberstack/projeto.md`, que nascem no `/preparar`, e não faz commit.
+O instalador copia os 22 arquivos para `.claude/agents/` e `.claude/skills/` do destino e confere cada um pelo SHA-256. Arquivo que já existe no destino e está diferente é mantido, a não ser com `--sobrescrever`. Ele não cria `AGENTS.md`, `CLAUDE.md` nem `.cyberstack/projeto.md`, que nascem no `/preparar`, e não faz commit.
 
 Se você é um agente instalando a stack: use o `instalar.sh` em vez de copiar os arquivos à mão; se o usuário não disse, pergunte se a instalação é no projeto ou para todos os projetos; não crie os arquivos base, não faça commit e termine dizendo ao usuário para abrir uma sessão nova na raiz do projeto e rodar `/preparar`.
 
@@ -608,11 +655,13 @@ Se você é um agente instalando a stack: use o `instalar.sh` em vez de copiar o
 |---|---|
 | [`.claude/agents/`](.claude/agents) | Os nove perfis de subagente: inspetor, planejador, implementador, testador, revisor, verificador de tela, segurança, documentador e ponte. |
 | [`.claude/skills/preparar/`](.claude/skills/preparar) | O comando `/preparar` e os modelos dos arquivos base que ele cria no projeto, incluindo os scripts de implantação e de reversão. |
-| [`.claude/skills/fluxo/`](.claude/skills/fluxo) | O comando `/fluxo`, que é o orquestrador, e o `pilha.sh`, que roda a pilha de testes uma vez por código. |
+| [`.claude/skills/fluxo/`](.claude/skills/fluxo) | O comando `/fluxo`, que é o orquestrador, o `pilha.sh`, que roda a pilha de testes uma vez por código, o `sessao.sh`, que diz se a sessão sobrevive à queda da conexão, e o `sem-pergunta.sh`, o gancho que nega na hora o pedido de confirmação. |
 | [`instalar.sh`](instalar.sh) | Instala a stack em um projeto ou na pasta pessoal e confere os arquivos. |
 | [`SHA256SUMS`](SHA256SUMS) | O SHA-256 de cada arquivo da stack. |
 | [`testes/implantacao.sh`](testes/implantacao.sh) | Teste dos scripts de implantação e de reversão em um projeto de brinquedo. |
 | [`testes/pilha.sh`](testes/pilha.sh) | Teste do script da pilha em um repositório de brinquedo. |
+| [`testes/sem-pergunta.sh`](testes/sem-pergunta.sh) | Teste do gancho das confirmações, e de que todo perfil e os dois comandos o declaram. |
+| [`testes/sessao.sh`](testes/sessao.sh) | Teste do script da sessão, com árvores de processos inventadas. |
 | [`LICENSE`](LICENSE) | A licença MIT. |
 
 Os caminhos dentro de `.claude/` são os mesmos em que os arquivos ficam depois de instalados.
@@ -624,6 +673,8 @@ Os caminhos dentro de `.claude/` são os mesmos em que os arquivos ficam depois 
 ./instalar.sh --conferir /caminho/do/projeto   # e os instalados naquele projeto?
 testes/implantacao.sh                          # exercita implantar.sh e reverter.sh
 testes/pilha.sh                                # exercita pilha.sh
+testes/sem-pergunta.sh                         # exercita sem-pergunta.sh e confere os cabeçalhos
+testes/sessao.sh                               # exercita sessao.sh
 ```
 
 ## Mudar a stack
@@ -631,7 +682,7 @@ testes/pilha.sh                                # exercita pilha.sh
 Os arquivos de `.claude/` deste repositório são a fonte. Depois de mudar um deles:
 
 1. rode `./instalar.sh --somas`, que regrava o `SHA256SUMS`;
-2. rode `testes/implantacao.sh` e `testes/pilha.sh`, se mexeu nos scripts;
+2. rode os quatro testes de `testes/`, se mexeu nos scripts ou no cabeçalho de um perfil;
 3. atualize este README, inclusive os fluxogramas, se o comportamento mudou.
 
 Um projeto que já tem a stack instalada só recebe a mudança quando o `instalar.sh` roda de novo nele.

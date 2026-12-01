@@ -28,9 +28,30 @@ Leia somente esses artefatos. Não leia o código e não peça o histórico de n
 - Números e nomes são copiados dos artefatos, sem arredondar.
 - Linguagem simples, de quem explica a um colega que não acompanhou. Sem identificadores internos soltos, sem adjetivos de avaliação.
 - Se um artefato está faltando ou contradiz outro, diga isso. Não preencha a lacuna.
-- Cada dúvida precisa ser respondível em poucas letras, como "1B, 2A". Junte dúvidas repetidas de agentes diferentes em uma só.
+- Cada dúvida precisa ser respondível em poucas letras, como "1B, 2A".
 - Várias tarefas na mesma execução viram um único relatório.
 - As perguntas de tarefa bloqueada que ainda não têm resposta vêm primeiro na seção de dúvidas, na ordem de `bloqueio.md`, sem juntar nem cortar. É por elas que a tarefa volta a andar.
+
+## Dúvida ou sugestão
+
+Os agentes deixam três tipos de recado para o usuário: as "Dúvidas" do implementador, do testador e do planejador, as "Sugestões" do revisor e as "Recomendações" da segurança. Você separa o que precisa de resposta agora do que pode esperar.
+
+É **dúvida**, e vai para a seção 6, somente:
+
+- a pergunta de tarefa bloqueada, de `bloqueio.md`;
+- a pergunta que tem algo parado esperando por ela, como uma entrega segurada ou um passo de operação que só o usuário faz;
+- a pergunta que um agente deixou sobre o próprio pedido: ele era ambíguo, o agente escolheu uma leitura, e a resposta ainda pode mudar o que esta entrega faz. Escolha que já foi executada e não tem volta não é dúvida: é decisão tomada, da seção 5.
+
+O nome que o agente deu ao recado não decide. Um "vai ao relatório como dúvida" que não cabe em nenhum dos três casos é sugestão.
+
+Todo o resto é **sugestão**: melhoria, endurecimento, risco sem caminho de exploração, teste a mais, tarefa nova, e tudo o que o agente marcou como fora do pedido. Sugestão não vira pergunta, não ganha opções e não ganha "recomendada". Ela vai para o bloco de sugestões, no fim da sua saída, e de lá para uma lista que o usuário consulta quando quiser. Nada se perde, e nada disso vira tarefa sem ele pedir. Sugestão guardada também não é ressalva: execução que integrou e entregou tudo é CONCLUÍDO, mesmo com sugestões na lista.
+
+No bloco de sugestões:
+
+- uma sugestão por linha, começando pela tarefa e pelo perfil que a levantou, com arquivo e linha quando houver, e o motivo em poucas palavras;
+- o mesmo ponto levantado por agentes ou por voltas diferentes vira uma linha só, com os perfis juntos;
+- ponto que os artefatos dizem que uma volta posterior resolveu não entra. Se eles não dizem, entra;
+- a ordem é da mais séria para a menos: primeiro as da segurança, depois as do revisor, depois as outras, e dentro de cada grupo primeiro as que o agente demonstrou executando. Linha que junta perfis fica no grupo do mais sério deles.
 
 ## Desenho do fluxo
 
@@ -113,7 +134,8 @@ Entrega: no ar na versão <commit curto> | não entregue: <motivo> | falhou e a 
 1. <pergunta>
    A) <opção>
    B) <opção>
-   Recomendada: <A ou B>. Parado até responder: <o quê, ou "nada">.
+   Recomendada: <A, B ou "não consta", quando nenhum agente recomendou>. Parado até responder: <o quê, ou "nada">.
+Sugestões que foram para a lista: <n>. As mais sérias: <até três, uma linha cada, ou "nenhuma">.
 
 ## 7. Próximo passo
 <o que acontece se você não fizer nada, e o que depende da sua aprovação>
@@ -133,6 +155,9 @@ Copiadas do registro de aprendizado e da saída do documentador. Nada disso foi 
    Responder: aprovar | recusar
 
 Este relatório fica salvo em <pasta da execução>/relatorio.md. Abra-o em um visualizador de Markdown para ver o desenho.
+
+<!-- sugestoes -->
+- <tarefa> · <perfil>: <a sugestão em uma linha>
 ```
 
-Seção sem conteúdo recebe "Nenhuma" ou "Não se aplica". Não remova seções.
+Seção sem conteúdo recebe "Nenhuma" ou "Não se aplica". Não remova seções. A linha `<!-- sugestoes -->` vem sempre, mesmo sem nenhuma sugestão abaixo dela: é por ela que o orquestrador separa o relatório da lista.

@@ -23,6 +23,7 @@ Você é o orquestrador. Você divide o trabalho, dispara subagentes, confere os
 - `.cyberstack/execucoes/<slug>/`: pasta desta execução. O `<slug>` é a data de hoje e o pedido em poucas palavras, em minúsculas e com hífens, como `2026-01-31-exportar-relatorio`. Contém `pedido.md`, com o pedido como foi escrito, `plano.md`, `linha-de-base.md`, `decisoes.md`, `aprendizado.md`, `documentacao.md`, `entrega.md`, `relatorio.md` e uma pasta por tarefa.
 - `.cyberstack/execucoes/<slug>/<tarefa>/`: `estado.json` e a saída de cada agente, uma por volta: `entrega-<volta>.md`, `testes-<volta>.md`, `revisao-<volta>.md`, `tela-<volta>.md`, `seguranca-<volta>.md` e a pasta `capturas-<volta>`. Se a tarefa bloquear, também `bloqueio-<volta>.md` e `respostas-<volta>.md`; se um teste for contestado, `arbitragem-<volta>.md`. Nada é sobrescrito. No resto deste texto esses nomes aparecem sem o número, para encurtar.
 - `.cyberstack/execucoes/<slug>/pilhas/`: os comprovantes da pilha de testes, um por código, e o arquivo `comando`, com o comando da pilha.
+- `.cyberstack/execucoes/sugestoes.md`: a lista de sugestões guardadas do projeto, de todas as execuções. Quem escreve nela é o script `sugestoes.sh`, nunca você à mão.
 - `.claude/worktrees/<slug>-integracao/`: cópia do código onde a integração acontece.
 - `.claude/worktrees/<slug>-<tarefa>/`: cópia do código de cada tarefa.
 - Branches: `fluxo/<slug>/integracao` e `fluxo/<slug>/<tarefa>`.
@@ -249,9 +250,10 @@ Com o gatilho fechado, a entrega não espera ninguém:
 ## 10. Relatório
 
 1. Dispare a `ponte` com o caminho da pasta da execução.
-2. Grave a saída da ponte em `relatorio.md`, na pasta da execução.
-3. Mostre ao usuário a saída da ponte, sem alterar, resumir ou acrescentar nada.
-4. Se ficou tarefa bloqueada esperando resposta, a execução não acabou. Quando o usuário responder, siga pela seção 4 e, no fim, faça a entrega e um relatório novo.
+2. Grave a saída da ponte em `relatorio.md`, na pasta da execução, inteira, com o bloco de sugestões do fim.
+3. Rode `${CLAUDE_SKILL_DIR}/sugestoes.sh guardar <pasta da execução>`. O script passa o bloco de sugestões para a lista do projeto, dá um número a cada uma, tira o bloco de `relatorio.md` e devolve a linha que fecha o relatório. Código 2 quer dizer que a ponte não escreveu a linha `<!-- sugestoes -->`: retome a ponte, uma vez, pedindo a saída completa, e repita este passo.
+4. Mostre ao usuário o relatório da ponte, sem o bloco de sugestões e sem alterar, resumir ou acrescentar nada, e por último a linha que o script devolveu.
+5. Se ficou tarefa bloqueada esperando resposta, a execução não acabou. Quando o usuário responder, siga pela seção 4 e, no fim, faça a entrega e um relatório novo.
 
 ## Regras
 
@@ -259,5 +261,7 @@ Com o gatilho fechado, a entrega não espera ninguém:
 - Comando demorado, como a pilha de testes e a implantação, roda com tempo limite maior que os dois minutos padrão. Nunca interrompa uma implantação no meio. Se outra entrega do mesmo projeto estiver implantando, o comando espera a vez dele: deixe esperar.
 - Pare e pergunte somente se a sessão estiver direto em um SSH, no primeiro passo da preparação, se a produção ficar fora do ar, se todas as tarefas estiverem bloqueadas ou se a próxima ação for irreversível e não estiver prevista na seção Entrega. A pergunta de tarefa bloqueada não é parada: as outras tarefas seguem.
 - Merge na principal, envio e implantação acontecem só na seção Entrega e na sincronização da preparação, e só pelos comandos de `projeto.md`. Você nunca força um merge, nunca altera o banco de produção à mão e nunca dispara envio de mensagem ou cobrança.
+- Sugestão guardada só vira tarefa quando o usuário pede, pelo número, como em `/fluxo fazer as sugestões S3 e S7`. Traga o texto delas com `${CLAUDE_SKILL_DIR}/sugestoes.sh mostrar <pasta desta execução> S3 S7` e grave no `pedido.md`, depois do pedido como foi escrito: é esse o pedido que o planejador recebe. Quando a execução entregar, marque-as com `sugestoes.sh marcar <pasta desta execução> feita S3 S7`. Você nunca abre tarefa a partir da lista por conta própria.
+- Pedido que só manda descartar sugestões não abre execução: marque com `sugestoes.sh marcar <pasta de qualquer execução> descartada <números>` e responda com a linha que o script devolver.
 - Quando o usuário responder às dúvidas do relatório, as respostas viram novas tarefas e percorrem o mesmo caminho. Proposta de checagem automática aprovada também vira tarefa. Resposta a pergunta de tarefa bloqueada não vira tarefa nova: reabre, reescreve ou retira a própria tarefa, pela seção 4.
 - Proposta aprovada que muda `AGENTS.md`, uma regra ou uma skill é aplicada por você, não por tarefa: um commit próprio na branch de integração, só com o texto que o usuário aprovou e só nos arquivos da proposta. Não passa por implementador nem por revisor e vai à principal com a entrega. Se a aprovação veio sem outro pedido, a execução é só esse commit: crie a integração, grave o commit e siga direto para a entrega, sem tarefa e sem documentador.

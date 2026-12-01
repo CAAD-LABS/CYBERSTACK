@@ -13,7 +13,7 @@ São dois comandos:
 
 As definições de cada perfil estão em [`.claude/agents/`](.claude/agents) e os dois comandos em [`.claude/skills/`](.claude/skills), neste repositório. Como instalar está [mais abaixo](#instalar).
 
-Situação: desenho fechado e definições escritas. O primeiro uso em um projeto real mostrou a pilha de testes sendo repetida sobre código idêntico, e a [pilha de testes sem repetição](#pilha-de-testes-sem-repetição) saiu daí. O mesmo uso, medido do começo ao fim, mostrou 28 de 69 horas de execução parada sem ninguém ver, e a seção [Execução sem ninguém olhando](#execução-sem-ninguém-olhando) saiu daí. Os dois scripts de implantação são exercitados por `testes/implantacao.sh`, com 88 conferências, o script da pilha por `testes/pilha.sh`, com 138, o gancho das confirmações por `testes/sem-pergunta.sh`, com 57, e o script da sessão por `testes/sessao.sh`, com 19.
+Situação: desenho fechado e definições escritas. O primeiro uso em um projeto real mostrou a pilha de testes sendo repetida sobre código idêntico, e a [pilha de testes sem repetição](#pilha-de-testes-sem-repetição) saiu daí. O mesmo uso, medido do começo ao fim, mostrou 28 de 69 horas de execução parada sem ninguém ver, e a seção [Execução sem ninguém olhando](#execução-sem-ninguém-olhando) saiu daí. Mostrou também um plano de 11 tarefas virar 30, porque cada sugestão dos revisores voltava como dúvida já recomendada, e as [sugestões guardadas](#sugestões-guardadas) saíram daí. Os dois scripts de implantação são exercitados por `testes/implantacao.sh`, com 88 conferências, o script da pilha por `testes/pilha.sh`, com 138, o gancho das confirmações por `testes/sem-pergunta.sh`, com 57, o script da sessão por `testes/sessao.sh`, com 19, e o da lista de sugestões por `testes/sugestoes.sh`, com 61.
 
 ## Fluxo completo
 
@@ -96,6 +96,7 @@ flowchart TD
     end
 
     PONTE["Ponte<br/>relatório com o desenho da execução"]
+    SUG["Sugestões guardadas<br/>lista numerada do projeto"]
 
     U -->|"/preparar"| INS
     ENTP -->|"você roda /fluxo com o plano"| SES
@@ -106,6 +107,8 @@ flowchart TD
     AR --> PONTE
     VOLTA --> PONTE
     PONTE -->|"relatório, roteiro de teste e comando de reversão"| U
+    PONTE -->|"o que não travava a entrega"| SUG
+    SUG -.->|"só quando você pede: /fluxo fazer as sugestões S3 e S7"| U
     U -.->|"reverter.sh, quando você quiser"| VOLTA
     BLQ -.->|"perguntas na hora; a resposta reabre a tarefa"| U
 ```
@@ -122,7 +125,7 @@ Linhas tracejadas são os caminhos de falha, de espera e de reversão.
 - **Paralelismo por subagentes.** O orquestrador dispara várias cópias do mesmo perfil, cada uma em sua cópia do código. A integração é serial. Um teto em `projeto.md` diz quantas tarefas andam ao mesmo tempo.
 - **Continuidade sem você.** Fim de etapa por condição verificável, limite de tentativas e estado gravado em arquivo. Nenhum agente fica esperando uma pessoa: a sessão é conferida antes de começar, e a confirmação que apareceria na tela é negada na hora.
 - **Entrega automática, com volta garantida.** Quando todos os gatilhos passam, o trabalho vai para a principal e para produção sem esperar você. Toda entrega pode ser desfeita com um comando.
-- **Um único relatório,** em formato fixo, com o desenho do que aconteceu e as dúvidas numeradas.
+- **Um único relatório,** em formato fixo, com o desenho do que aconteceu e as dúvidas numeradas. Dúvida é só o que precisa de resposta; sugestão vai para uma lista guardada e só vira tarefa quando você pede.
 - **Orientação em fonte única.** `AGENTS.md` é o arquivo real; `CLAUDE.md` só o importa.
 - **Nada se remove sem evidência e sem teste.** Vale para a limpeza inicial e para qualquer feature.
 
@@ -398,7 +401,7 @@ O modelo e o esforço escritos no cabeçalho de `/fluxo` e de `/preparar` valem 
 - **Verificador de tela.** Sobe a aplicação da tarefa em uma porta temporária e a usa pelo navegador, como uma pessoa, com as contas de teste. Tira uma captura por passo e tenta também os caminhos errados. Não consulta banco, API nem código.
 - **Segurança.** Segue o dado da entrada até o uso. Só bloqueia com caminho de exploração.
 - **Documentador.** Lê o diff integrado e corrige a documentação compartilhada. Na limpeza, corrige também o que o diagnóstico apontou. Se um arquivo de orientação ficou desatualizado, propõe a mudança em vez de fazer.
-- **Ponte.** Relata o que os artefatos dizem, sem interpretar nem suavizar. Falha aparece primeiro.
+- **Ponte.** Relata o que os artefatos dizem, sem interpretar nem suavizar. Falha aparece primeiro. Separa a dúvida, que precisa de resposta, da sugestão, que vai para a lista guardada.
 
 ## Reprovação e bloqueio
 
@@ -498,6 +501,7 @@ Tudo o que acontece fica em arquivo, para a execução poder ser retomada e para
   preparacao/
     diagnostico.md               saída do inspetor
     plano.md                     plano de limpeza
+  execucoes/sugestoes.md         sugestões guardadas de todas as execuções, numeradas
   execucoes/<data>-<pedido>/
     pedido.md                    o pedido, como foi escrito
     plano.md                     critérios de aceite e tarefas
@@ -544,7 +548,7 @@ Formato fixo, sempre com as mesmas nove seções:
 3. **Como foi a execução:** o caminho que as tarefas percorreram.
 4. **Evidência:** testes, revisão, tela, segurança e documentação, com os números copiados dos artefatos.
 5. **Decisões tomadas por você:** o que os agentes escolheram sozinhos nos pontos ambíguos.
-6. **Dúvidas:** numeradas, com opções, a recomendada e o que fica parado. Respondíveis com algo como "1B, 2A".
+6. **Dúvidas:** só as que precisam de resposta, numeradas, com opções, a recomendada e o que fica parado. Respondíveis com algo como "1B, 2A". No fim, quantas sugestões foram para a lista e quais são as mais sérias.
 7. **Próximo passo:** o que acontece se você não fizer nada, e o comando para voltar à versão anterior.
 8. **Como testar:** endereço do sistema e roteiro guiado.
 9. **Propostas de melhoria permanente:** para aprovar ou recusar.
@@ -580,7 +584,26 @@ flowchart LR
 
 No terminal o Mermaid aparece como texto. O relatório fica salvo em `relatorio.md`, na pasta da execução, para abrir em um visualizador de Markdown e ver o desenho.
 
-Dúvidas comuns chegam juntas no relatório, enquanto os agentes seguem com a melhor suposição. Interrupção no meio só em dois casos: ação irreversível ou todas as tarefas bloqueadas. As perguntas de uma tarefa bloqueada chegam na hora, uma por vez, mas não interrompem nada: as outras tarefas seguem.
+### Sugestões guardadas
+
+Revisor e segurança sempre têm o que sugerir, mesmo quando aprovam: uma melhoria, um endurecimento, um risco que hoje não tem caminho de exploração. No primeiro uso em um projeto real, cada sugestão voltava no relatório como dúvida, com a recomendação de fazer. Respondidas de uma vez, viravam uma execução nova, cuja revisão gerava outras tantas. O plano tinha 11 tarefas e terminou com 30, em três execuções, e a terceira ainda trouxe 13 dúvidas.
+
+Agora a ponte separa:
+
+- **Dúvida** é a pergunta de tarefa bloqueada, a que tem algo parado esperando por ela, e a que é sobre o próprio pedido, quando ele era ambíguo e a outra leitura mudaria o que a entrega faz. Só essas entram na seção 6.
+- **Sugestão** é todo o resto. Não vira pergunta e não ganha recomendação. Vai para a lista do projeto, em `.cyberstack/execucoes/sugestoes.md`, uma por linha, com número, a tarefa e o perfil que a levantou:
+
+```
+- [ ] **S12** · T3 · segurança: `app.py:120`: a rota aceita arquivo sem limite de tamanho
+- [x] **S13** · T3 · revisor: `app.py:88`: consulta repetida dentro do laço (feita em 2026-02-03-limites)
+- [-] **S14** · T5 · testador: falta teste para arquivo vazio (descartada em 2026-02-03-limites)
+```
+
+Quem escreve na lista é o `sugestoes.sh`, a partir do bloco que a ponte põe no fim do relatório: ele numera, não repete o que já está lá e devolve a linha que fecha o relatório, com quantas entraram. O mesmo ponto levantado por dois agentes vira uma linha só, e a ordem é da mais séria para a menos.
+
+Nada da lista vira tarefa sozinho. Para fazer: `/fluxo fazer as sugestões S12 e S14`, que percorre o caminho normal e marca as feitas na entrega. Para descartar: `/fluxo descartar as sugestões S13 e S15`, ou apagar a linha. A lista fica fora do git, junto das execuções: ela pode trazer ponto de segurança do projeto, que não é para ir ao repositório.
+
+Dúvidas chegam juntas no relatório, enquanto os agentes seguem com a melhor suposição. Interrupção no meio só em dois casos: ação irreversível ou todas as tarefas bloqueadas. As perguntas de uma tarefa bloqueada chegam na hora, uma por vez, mas não interrompem nada: as outras tarefas seguem.
 
 ## Seu teste
 
@@ -621,6 +644,7 @@ Cada roteiro percorrido com sucesso pode virar um teste automatizado de navegado
 - Responder às perguntas das tarefas bloqueadas, e decidir os suspeitos de código morto e cada erro engolido.
 - O teste de uso. O agente julga bem "funciona" e "está quebrado", e pior "está agradável".
 - Aprovar ou recusar as propostas de melhoria.
+- Escolher, quando quiser, quais sugestões guardadas viram tarefa.
 
 ## Primeiro uso em um projeto
 
@@ -645,7 +669,7 @@ cd CYBERSTACK
 ./instalar.sh --global              # em ~/.claude, para todos os projetos
 ```
 
-O instalador copia os 22 arquivos para `.claude/agents/` e `.claude/skills/` do destino e confere cada um pelo SHA-256. Arquivo que já existe no destino e está diferente é mantido, a não ser com `--sobrescrever`. Ele não cria `AGENTS.md`, `CLAUDE.md` nem `.cyberstack/projeto.md`, que nascem no `/preparar`, e não faz commit.
+O instalador copia os 23 arquivos para `.claude/agents/` e `.claude/skills/` do destino e confere cada um pelo SHA-256. Arquivo que já existe no destino e está diferente é mantido, a não ser com `--sobrescrever`. Ele não cria `AGENTS.md`, `CLAUDE.md` nem `.cyberstack/projeto.md`, que nascem no `/preparar`, e não faz commit.
 
 Se você é um agente instalando a stack: use o `instalar.sh` em vez de copiar os arquivos à mão; se o usuário não disse, pergunte se a instalação é no projeto ou para todos os projetos; não crie os arquivos base, não faça commit e termine dizendo ao usuário para abrir uma sessão nova na raiz do projeto e rodar `/preparar`.
 
@@ -655,13 +679,14 @@ Se você é um agente instalando a stack: use o `instalar.sh` em vez de copiar o
 |---|---|
 | [`.claude/agents/`](.claude/agents) | Os nove perfis de subagente: inspetor, planejador, implementador, testador, revisor, verificador de tela, segurança, documentador e ponte. |
 | [`.claude/skills/preparar/`](.claude/skills/preparar) | O comando `/preparar` e os modelos dos arquivos base que ele cria no projeto, incluindo os scripts de implantação e de reversão. |
-| [`.claude/skills/fluxo/`](.claude/skills/fluxo) | O comando `/fluxo`, que é o orquestrador, o `pilha.sh`, que roda a pilha de testes uma vez por código, o `sessao.sh`, que diz se a sessão sobrevive à queda da conexão, e o `sem-pergunta.sh`, o gancho que nega na hora o pedido de confirmação. |
+| [`.claude/skills/fluxo/`](.claude/skills/fluxo) | O comando `/fluxo`, que é o orquestrador, o `pilha.sh`, que roda a pilha de testes uma vez por código, o `sessao.sh`, que diz se a sessão sobrevive à queda da conexão, o `sem-pergunta.sh`, o gancho que nega na hora o pedido de confirmação, e o `sugestoes.sh`, que guarda e numera as sugestões. |
 | [`instalar.sh`](instalar.sh) | Instala a stack em um projeto ou na pasta pessoal e confere os arquivos. |
 | [`SHA256SUMS`](SHA256SUMS) | O SHA-256 de cada arquivo da stack. |
 | [`testes/implantacao.sh`](testes/implantacao.sh) | Teste dos scripts de implantação e de reversão em um projeto de brinquedo. |
 | [`testes/pilha.sh`](testes/pilha.sh) | Teste do script da pilha em um repositório de brinquedo. |
 | [`testes/sem-pergunta.sh`](testes/sem-pergunta.sh) | Teste do gancho das confirmações, e de que todo perfil e os dois comandos o declaram. |
 | [`testes/sessao.sh`](testes/sessao.sh) | Teste do script da sessão, com árvores de processos inventadas. |
+| [`testes/sugestoes.sh`](testes/sugestoes.sh) | Teste do script da lista de sugestões, com relatórios de brinquedo. |
 | [`LICENSE`](LICENSE) | A licença MIT. |
 
 Os caminhos dentro de `.claude/` são os mesmos em que os arquivos ficam depois de instalados.
@@ -675,6 +700,7 @@ testes/implantacao.sh                          # exercita implantar.sh e reverte
 testes/pilha.sh                                # exercita pilha.sh
 testes/sem-pergunta.sh                         # exercita sem-pergunta.sh e confere os cabeçalhos
 testes/sessao.sh                               # exercita sessao.sh
+testes/sugestoes.sh                            # exercita sugestoes.sh
 ```
 
 ## Mudar a stack
@@ -682,7 +708,7 @@ testes/sessao.sh                               # exercita sessao.sh
 Os arquivos de `.claude/` deste repositório são a fonte. Depois de mudar um deles:
 
 1. rode `./instalar.sh --somas`, que regrava o `SHA256SUMS`;
-2. rode os quatro testes de `testes/`, se mexeu nos scripts ou no cabeçalho de um perfil;
+2. rode os cinco testes de `testes/`, se mexeu nos scripts ou no cabeçalho de um perfil;
 3. atualize este README, inclusive os fluxogramas, se o comportamento mudou.
 
 Um projeto que já tem a stack instalada só recebe a mudança quando o `instalar.sh` roda de novo nele.

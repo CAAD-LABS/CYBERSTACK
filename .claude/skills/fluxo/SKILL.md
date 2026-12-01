@@ -23,6 +23,7 @@ Você é o orquestrador. Você divide o trabalho, dispara subagentes, confere os
 - `.cyberstack/execucoes/<slug>/`: pasta desta execução. O `<slug>` é a data de hoje e o pedido em poucas palavras, em minúsculas e com hífens, como `2026-01-31-exportar-relatorio`. Contém `pedido.md`, com o pedido como foi escrito, `plano.md`, `linha-de-base.md`, `decisoes.md`, `aprendizado.md`, `documentacao.md`, `entrega.md`, `relatorio.md` e uma pasta por tarefa.
 - `.cyberstack/execucoes/<slug>/<tarefa>/`: `estado.json` e a saída de cada agente, uma por volta: `entrega-<volta>.md`, `testes-<volta>.md`, `revisao-<volta>.md`, `tela-<volta>.md`, `seguranca-<volta>.md` e a pasta `capturas-<volta>`. Se a tarefa bloquear, também `bloqueio-<volta>.md` e `respostas-<volta>.md`; se um teste for contestado, `arbitragem-<volta>.md`. Nada é sobrescrito. No resto deste texto esses nomes aparecem sem o número, para encurtar.
 - `.cyberstack/execucoes/<slug>/pilhas/`: os comprovantes da pilha de testes, um por código, e o arquivo `comando`, com o comando da pilha.
+- `.cyberstack/execucoes/<slug>/pilha-nova/`: só na tarefa `Tipo: pilha`, os comprovantes do comando novo da pilha, até ela integrar.
 - `.cyberstack/execucoes/sugestoes.md`: a lista de sugestões guardadas do projeto, de todas as execuções. Quem escreve nela é o script `sugestoes.sh`, nunca você à mão.
 - `.claude/worktrees/<slug>-integracao/`: cópia do código onde a integração acontece.
 - `.claude/worktrees/<slug>-<tarefa>/`: cópia do código de cada tarefa.
@@ -42,7 +43,7 @@ Estados: `implementando`, `testando`, `verificando`, `aprovada`, `integrada`, `b
 
 ## A pilha de testes roda uma vez por código
 
-Ninguém chama a pilha completa direto. Você e os subagentes usam o comando da pilha:
+Ninguém chama a pilha completa direto. Você e os subagentes usam o comando da pilha, e a única exceção é o implementador da tarefa `Tipo: pilha`, enquanto monta o comando novo:
 
 ```
 ${CLAUDE_SKILL_DIR}/pilha.sh <pasta desta execução>/pilhas <worktree>
@@ -56,7 +57,7 @@ Três arquivos de `pilhas/` são seus:
 
 - `comando`: o comando da pilha completa do `AGENTS.md`. Na tarefa `Tipo: banco`, ele leva `BANCO` apontando para um arquivo dentro da worktree, em caminho relativo, porque o script o executa de dentro dela. O comando roda com o ambiente de quem chamou: variável de que a pilha precisa vai escrita nele. Se ele mudar durante a execução, regrave o arquivo e registre em `decisoes.md`: comprovante de um comando não vale para outro.
 - `ignorar`: os arquivos novos que a própria pilha grava na worktree e que não são código. Um caminho por linha, contado da raiz da worktree, como o script mostra, e sem curinga. O arquivo de `BANCO` da tarefa `Tipo: banco` entra aqui. Nunca ponha código nem teste nesta lista: o que está nela não entra na impressão digital enquanto estiver fora do git.
-- `limite`: o tempo máximo de uma rodada, um número inteiro de segundos. Sem ele, o script encerra a pilha depois de duas horas. Depois de medir a linha de base, grave três vezes a duração dela.
+- `limite`: o tempo máximo de uma rodada, um número inteiro de segundos. Sem ele, o script encerra a pilha depois de duas horas. Depois de medir a linha de base, grave três vezes a duração dela, e nunca menos que 60.
 
 O que o script devolve:
 
@@ -66,7 +67,7 @@ O que o script devolve:
 - A rodada não depende de quem chamou. Se a sua chamada for interrompida, ou a sessão cair, ela segue até gravar o resultado. Chamar de novo espera a rodada em curso: nunca comece outra por fora. Para encerrar uma rodada, use `kill` no processo que a espera mostra.
 - Worktree com submódulo ou repositório aninhado não tem impressão digital confiável: o script avisa e roda a pilha toda vez. Registre em `decisoes.md`.
 
-`--de-novo` repete a rodada sobre o mesmo código e guarda o comprovante anterior. Só você usa, em dois casos: teste instável, na seção 4, e falha que veio do ambiente e não do código, como programa não encontrado ou tempo máximo estourado com a máquina sobrecarregada, depois de corrigir a causa. O script aceita uma repetição por código: pedida outra vez, responde com o comprovante que existe.
+`--de-novo` repete a rodada sobre o mesmo código e guarda o comprovante anterior. Só você usa, em três casos: teste instável, na seção 4; falha que veio do ambiente e não do código, como programa não encontrado ou tempo máximo estourado com a máquina sobrecarregada, depois de corrigir a causa; e a segunda rodada do Gatilho A da tarefa `Tipo: pilha`, na seção 3. O script aceita uma repetição por código: pedida outra vez, responde com o comprovante que existe.
 
 ## A execução não fica parada esperando uma pessoa
 
@@ -117,6 +118,16 @@ Respeite o teto. Conta como em andamento a tarefa em `implementando`, `testando`
 Tarefa com a linha `Tipo: testes` no plano não passa pelo implementador: comece pelo testador, e o Gatilho A não se aplica. Se ela for reprovada, a volta também é para o testador.
 
 Tarefa com a linha `Tipo: banco` tira do código o caminho fixo do banco. Ela vai sozinha, antes de todas as outras, e nada roda antes dela: diga ao implementador que não execute a pilha nem a aplicação antes de fazer a mudança. O Gatilho A dela exige `RESULTADO: PRONTO` e a pilha rodando com `BANCO` apontando para um arquivo da worktree; como ainda não há linha de base, falha de teste que já existia não reprova, e quem julga a mudança são o testador e o revisor. Quando ela integrar, regrave `pilhas/comando` se o comando da pilha passou a ser outro, rode a pilha na worktree de integração, grave `linha-de-base.md` e `pilhas/limite`, e só então libere as outras tarefas.
+
+Tarefa com a linha `Tipo: pilha` deixa a pilha de testes rápida, trocando o comando dela. Ela vai sozinha, antes de todas as outras e depois da `Tipo: banco`, se houver, porque todas as outras rodam a pilha. O limite de tempo é o que está nos critérios dela. `pilhas/comando` só muda quando ela integra: até lá, o comando novo fica em `pilha-nova/`, uma pasta de comprovantes só dela, ao lado de `pilhas/`.
+
+- Antes de disparar: se a linha de base que você mediu já durou menos que o limite, a tarefa não tem o que fazer. Marque `retirada`, com esse motivo, registre em `decisoes.md` e libere as outras, como se ela tivesse integrado.
+- O implementador dela recebe sempre o comando da pilha de `pilhas/`, que executa o comando antigo. Do Gatilho A em diante, todos os outros rodam a pilha desta tarefa por `pilha-nova/`: você, o testador, os verificadores e o planejador, se ela bloquear.
+- Gatilho A dela: a saída diz `RESULTADO: PRONTO` e traz a linha `Comando novo da pilha:`. Grave esse comando em `pilha-nova/comando`, com as variáveis que `pilhas/comando` leva, copie para lá `pilhas/ignorar` e `pilhas/limite`, registre em `decisoes.md` e rode a pilha por essa pasta duas vezes na worktree da tarefa, a segunda com `--de-novo`, que guarda o resultado da primeira no comprovante com `anterior` no nome. As duas têm de passar, pela regra de sempre, sem nenhum teste a menos e sem nenhum pulado a mais que na linha de base, e durar menos que o limite. Se o executor de testes lista os testes sem rodar, como o pytest com `--collect-only -q`, compare também os nomes: todo teste que o comando antigo lista na integração está na lista do comando novo na worktree da tarefa. A regra do teste instável não vale neste gatilho: teste que falha em uma rodada e passa na outra é o que a conferência procura, e reprova.
+- Arquivo que a pilha nova grava na worktree e não é código entra em `pilhas/ignorar`, como sempre, e é copiado de novo para `pilha-nova/`.
+- Reprovação só por tempo, com a pilha nova já mais rápida que a da linha de base, acontece uma vez: na entrega seguinte, siga com o tempo alcançado e registre em `decisoes.md` que o limite não foi atingido.
+- No despacho do testador e do revisor, diga o que você conferiu, que é o tempo, os testes e as duas rodadas, e diga que esses critérios são seus e não são motivo de reprovação para eles, mesmo quando a tarefa seguiu sem atingir o limite.
+- Integração dela: depois do merge e antes de rodar a pilha, instale de novo as dependências na worktree de integração. Com a pilha passando por `pilha-nova/`, copie o comando novo para `pilhas/comando` e grave na integração um commit seu, só com a troca do comando da pilha completa e do tempo dela no `AGENTS.md` e na skill `rodar-testes`: a troca faz parte da tarefa e já vem aprovada com ela. Depois rode a pilha por `pilhas/`. Falha nova nessa rodada segue a regra do teste instável, da seção 4, e não entra na linha de base. Com ela passando, acrescente em `linha-de-base.md` o comando novo, o resultado e a duração, que passam a valer; os testes que falham continuam os de antes, e `pilhas/limite` fica como está. Só então marque `integrada` e libere as outras tarefas.
 
 Em todos os gatilhos, "a pilha passa" quer dizer que não há falha além das que estão em `linha-de-base.md`. Vale a linha de base que você mediu, não a do relato de um agente.
 
@@ -227,7 +238,7 @@ Releia `aprendizado.md`. Para cada motivo de reprovação que apareceu em duas o
 2. skill local, quando for um procedimento que os agentes erram;
 3. linha no `AGENTS.md`, só se as duas anteriores não servirem.
 
-Escreva a proposta e não aplique. Proposta para `AGENTS.md`, regra ou skill traz o arquivo e o texto exato a escrever, para o usuário aprovar o que vai entrar. Você e os subagentes nunca alteram `AGENTS.md`, `CLAUDE.md`, as regras nem as skills; a única exceção é a proposta aprovada, descrita nas Regras.
+Escreva a proposta e não aplique. Proposta para `AGENTS.md`, regra ou skill traz o arquivo e o texto exato a escrever, para o usuário aprovar o que vai entrar. Você e os subagentes nunca alteram `AGENTS.md`, `CLAUDE.md`, as regras nem as skills. As exceções são suas: a proposta aprovada, descrita nas Regras, e a troca do comando da pilha quando a tarefa `Tipo: pilha` integra, na seção 3.
 
 ## 9. Entrega
 

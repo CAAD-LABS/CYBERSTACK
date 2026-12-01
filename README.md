@@ -13,7 +13,7 @@ São dois comandos:
 
 As definições de cada perfil estão em [`.claude/agents/`](.claude/agents) e os dois comandos em [`.claude/skills/`](.claude/skills), neste repositório. Como instalar está [mais abaixo](#instalar).
 
-Situação: desenho fechado e definições escritas. O primeiro uso em um projeto real mostrou a pilha de testes sendo repetida sobre código idêntico, e a [pilha de testes sem repetição](#pilha-de-testes-sem-repetição) saiu daí. O mesmo uso, medido do começo ao fim, mostrou 28 de 69 horas de execução parada sem ninguém ver, e a seção [Execução sem ninguém olhando](#execução-sem-ninguém-olhando) saiu daí. Mostrou também um plano de 11 tarefas virar 30, porque cada sugestão dos revisores voltava como dúvida já recomendada, e as [sugestões guardadas](#sugestões-guardadas) saíram daí. Os dois scripts de implantação são exercitados por `testes/implantacao.sh`, com 88 conferências, o script da pilha por `testes/pilha.sh`, com 138, o gancho das confirmações por `testes/sem-pergunta.sh`, com 57, o script da sessão por `testes/sessao.sh`, com 19, e o da lista de sugestões por `testes/sugestoes.sh`, com 61.
+Situação: desenho fechado e definições escritas. O primeiro uso em um projeto real mostrou a pilha de testes sendo repetida sobre código idêntico, e a [pilha de testes sem repetição](#pilha-de-testes-sem-repetição) saiu daí. O mesmo uso, medido do começo ao fim, mostrou 28 de 69 horas de execução parada sem ninguém ver, e a seção [Execução sem ninguém olhando](#execução-sem-ninguém-olhando) saiu daí. Mostrou também um plano de 11 tarefas virar 30, porque cada sugestão dos revisores voltava como dúvida já recomendada, e as [sugestões guardadas](#sugestões-guardadas) saíram daí. E mostrou a pilha de testes ir de 14 para 33 minutos enquanto a limpeza acrescentava testes, com 22 horas de espera: a pilha rápida como primeira tarefa da [limpeza](#preparação-do-projeto) saiu daí. Os dois scripts de implantação são exercitados por `testes/implantacao.sh`, com 88 conferências, o script da pilha por `testes/pilha.sh`, com 138, o gancho das confirmações por `testes/sem-pergunta.sh`, com 57, o script da sessão por `testes/sessao.sh`, com 19, e o da lista de sugestões por `testes/sugestoes.sh`, com 61.
 
 ## Fluxo completo
 
@@ -26,7 +26,7 @@ flowchart TD
     subgraph PREP["1. Preparação, uma vez por projeto, com /preparar"]
         INS["Inspetor<br/>diagnóstico com evidência"]
         BASE["Arquivos base<br/>AGENTS.md, projeto.md, deploy, skills"]
-        PLIMP["Plano de limpeza<br/>banco, testes, adequação, remoção, slop, estrutura"]
+        PLIMP["Plano de limpeza<br/>banco, pilha rápida, testes, adequação, remoção, slop, estrutura"]
         PROP["Perguntas<br/>só as que são suas, uma por vez"]
         ENTP["Entrega sozinho<br/>PR e merge dos arquivos base, pasta de produção"]
         INS --> BASE
@@ -138,7 +138,7 @@ flowchart TD
     U["Você<br/>chama /preparar"]
     INS["Inspetor<br/>diagnóstico com evidência"]
     BASE["Arquivos base<br/>AGENTS.md, CLAUDE.md, projeto.md, deploy, skills"]
-    PLANO["Plano de limpeza<br/>banco, testes, adequação, remoção, slop, estrutura"]
+    PLANO["Plano de limpeza<br/>banco, pilha rápida, testes, adequação, remoção, slop, estrutura"]
     PROP["Perguntas<br/>só as que são suas, uma por vez"]
     AP["Entrega sozinho<br/>PR e merge dos arquivos base, pasta de produção"]
     FL["/fluxo executa o plano<br/>mesmo caminho de uma feature"]
@@ -157,7 +157,7 @@ flowchart TD
 
 O `/preparar` não mexe em código. Ele pergunta só o que é seu, como os suspeitos de código morto e a pasta de produção, e o resto faz sozinho: leva os arquivos base à principal por PR e merge, cria a pasta de produção e, se houver sudo sem senha, instala o serviço.
 
-**Diagnóstico.** O inspetor roda os comandos do projeto e anota o resultado real, mapeia as pastas, levanta que áreas têm teste, classifica cada documento como correto, desatualizado ou órfão, e procura código morto, slop, problemas de estrutura, o que falta e segredos versionados.
+**Diagnóstico.** O inspetor roda os comandos do projeto e anota o resultado real, mede quanto tempo a pilha de testes leva, mapeia as pastas, levanta que áreas têm teste, classifica cada documento como correto, desatualizado ou órfão, e procura código morto, slop, problemas de estrutura, o que falta e segredos versionados.
 
 **Código morto exige três verificações.** Nenhuma referência no repositório, não é ponto de entrada e não é carregado de forma dinâmica. Faltou uma, o item é "suspeito": não entra no plano e vira dúvida para você.
 
@@ -168,14 +168,17 @@ O `/preparar` não mexe em código. Ele pergunta só o que é seu, como os suspe
 **Plano de limpeza,** nesta ordem:
 
 1. Banco fora do alcance: se o código abre o banco por um caminho fixo, a adequação desse caminho é a primeira tarefa, sozinha, e todo o resto depende dela. É a única mudança feita sem rede de segurança, porque um teste gravando no banco de produção é pior que uma mudança pequena sem teste.
-2. Rede de segurança: testes que registram o comportamento atual das áreas sem teste que serão tocadas.
-3. Adequação à entrega: o que mais estiver fora do padrão, como banco fora do modo WAL ou falta do endereço de verificação.
-4. Remoção de código morto, em grupos coesos, cada tarefa com a lista exata do que sai.
-5. Slop: uma tarefa por tipo em cada área, com arquivo e linha, menos o erro engolido.
-6. Estrutura: movimentos e junções de arquivos.
-7. Documentação: corrigida no fim pelo documentador, a partir do diagnóstico.
+2. Pilha rápida: se a pilha de testes completa leva mais de 5 minutos, deixá-la rápida é a tarefa seguinte, sozinha, e todo o resto depende dela.
+3. Rede de segurança: testes que registram o comportamento atual das áreas sem teste que serão tocadas.
+4. Adequação à entrega: o que mais estiver fora do padrão, como banco fora do modo WAL ou falta do endereço de verificação.
+5. Remoção de código morto, em grupos coesos, cada tarefa com a lista exata do que sai.
+6. Slop: uma tarefa por tipo em cada área, com arquivo e linha, menos o erro engolido.
+7. Estrutura: movimentos e junções de arquivos.
+8. Documentação: corrigida no fim pelo documentador, a partir do diagnóstico.
 
 Toda tarefa de limpeza tem três critérios fixos: a pilha de testes dá o mesmo resultado de antes, nenhum comportamento observável muda e nenhum arquivo fora da lista é alterado. Remoção, adequação, slop e estrutura dependem das tarefas de teste da mesma área, para a rede de segurança existir antes da mudança.
+
+**Pilha rápida primeiro.** Cada tarefa roda a pilha inteira mais de uma vez, e a rede de segurança ainda a aumenta. No primeiro uso em um projeto real, a pilha levava 14 minutos na preparação e chegou a 33 no fim da limpeza: 22 das 69 horas foram espera de pilha. Depois, uma tarefa só a levou a pouco mais de 3 minutos. Por isso o `/preparar` olha o tempo que o inspetor mediu e, acima de 5 minutos, põe a pilha rápida antes de todas as outras tarefas. Ela muda como os testes rodam, e não o que a aplicação faz. Os meios de costume são dois, e a tarefa usa o que bastar para cumprir os critérios: rodar os testes em paralelo, com número fixo de processos, e baratear só dentro dos testes o custo que existe para proteger a produção, como o embaralhamento de senha. Os critérios dela: a pilha termina em menos de 5 minutos, rodam os mesmos testes de antes, duas rodadas seguidas dão o mesmo resultado, um arquivo de teste sozinho continua rodando pelo comando de antes e nada do que a aplicação carrega em produção muda. Quando o inspetor não pôde rodar a pilha, por causa do banco, a tarefa entra no plano do mesmo jeito, e o `/fluxo` a dispensa se a pilha, medida depois, couber no limite.
 
 **Pasta de produção.** É um clone separado do repositório, de onde o serviço roda com o banco real. O `/preparar` cria o clone e instala as dependências, sem rodar migração nem a aplicação e sem tocar em banco: isso é da primeira implantação. Se o sistema já roda de outra pasta, a troca fica com você, e o relatório traz os passos.
 
@@ -272,17 +275,19 @@ O que o orquestrador confere em cada gatilho:
 | B | Revisor, verificador de tela, segurança | O testador aprovou, a pilha completa passa e ele só alterou arquivos nas pastas de teste. |
 | C | Integração | Todos os disparados aprovaram e nenhum deles alterou o código. |
 | D | Entrega | O documentador só alterou as pastas de documentação compartilhada. |
-| E | PR, merge e implantação | Todas as tarefas integradas ou retiradas por você, nenhuma bloqueada, pilha completa passando na integração e entrega automática ligada. |
+| E | PR, merge e implantação | Todas as tarefas integradas ou retiradas, nenhuma bloqueada, pilha completa passando na integração e entrega automática ligada. |
 
 O orquestrador não aceita relato: ele mesmo chama o script da pilha, que responde com o comprovante do código que está na cópia ou roda de verdade quando não há comprovante, e olha a lista de arquivos de cada commit. "A pilha passa" quer dizer que não há falha além das que já existiam antes da execução, medidas por ele na branch de integração. Tela e segurança são disparadas pelo que o diff toca, não só pelo que o plano previu.
 
 Tarefa marcada como `Tipo: testes`, usada na rede de segurança da limpeza, não passa pelo implementador: começa direto no testador. Tarefa `Tipo: banco`, que tira do código o caminho fixo do banco, vai sozinha antes de todas, e nada roda antes dela.
 
+Tarefa `Tipo: pilha`, que deixa a pilha de testes rápida, vai sozinha logo depois, e as outras esperam por ela. O implementador entrega o comando novo da pilha. No Gatilho A, o orquestrador roda a pilha duas vezes por esse comando, em uma pasta de comprovantes só da tarefa: as duas têm de passar, sem nenhum teste a menos que antes, conferidos também pelo nome quando o executor de testes sabe listar, e dentro do limite de tempo. Teste que falha em uma rodada e passa na outra reprova. Se o único problema for o tempo, e a pilha já estiver mais rápida que antes, a tarefa volta uma vez; na entrega seguinte, segue com o tempo alcançado, e o relatório diz que o limite não foi atingido. O comando da pilha da execução só muda quando a tarefa integra: aí o orquestrador instala de novo as dependências, troca o comando no `AGENTS.md` e na skill de testes, mede de novo a linha de base e só então libera as outras tarefas. Se a pilha já cabia no limite quando ele mediu, a tarefa é dispensada.
+
 ## Pilha de testes sem repetição
 
 Cada gatilho confere a pilha de testes, e cada agente a roda antes de entregar. Sem cuidado, a mesma pilha roda várias vezes sobre o mesmo código: o implementador mede a linha de base que o orquestrador já mediu, o orquestrador refaz a rodada que o implementador acabou de fazer, e depois a do testador. No primeiro uso em um projeto real, com uma pilha de 20 minutos, cerca de metade das rodadas foi assim.
 
-Por isso ninguém chama a pilha direto. Orquestrador e subagentes usam o `pilha.sh`, que roda a pilha **uma vez por código**.
+Por isso ninguém chama a pilha direto. Orquestrador e subagentes usam o `pilha.sh`, que roda a pilha **uma vez por código**. A única exceção é o implementador da tarefa de pilha rápida, enquanto monta o comando novo.
 
 ```mermaid
 flowchart TD
@@ -315,10 +320,12 @@ flowchart TD
 - **Código é o conteúdo.** Commit ou merge que não muda nenhum arquivo não pede rodada nova. A cópia de uma tarefa nasce igual à integração, então a linha de base do implementador já está pronta. Na integração, a pilha só roda de verdade quando o merge juntou código de outra tarefa.
 - **O orquestrador continua sem aceitar relato.** Em cada gatilho ele mesmo chama o script e lê o comprovante do código que está na cópia. Se o agente entregou sem rodar, ou mexeu no código depois de rodar, não há comprovante e a pilha roda de verdade.
 - **A rodada não morre com quem pediu.** Ela acontece desligada da sessão. Se a chamada for interrompida, ou a sessão cair, a rodada segue até gravar o resultado, e chamar de novo espera por ela em vez de começar outra.
-- **Falha também fica gravada.** Ninguém repete a pilha para ver se passa. As exceções são o teste instável, descrito em [Reprovação e bloqueio](#reprovação-e-bloqueio), e a falha que veio do ambiente e não do código. Só o orquestrador repete, e o script aceita uma repetição por código.
-- **Tempo máximo.** A pilha que passa do limite é encerrada e a falha fica gravada. O limite é três vezes a duração da linha de base; sem ele, duas horas. Uma rodada em curso também pode ser encerrada à mão, com `kill` no processo que o script mostra.
+- **Falha também fica gravada.** Ninguém repete a pilha para ver se passa. As exceções são o teste instável, descrito em [Reprovação e bloqueio](#reprovação-e-bloqueio), a falha que veio do ambiente e não do código, e a segunda rodada da conferência da tarefa de pilha rápida. Só o orquestrador repete, e o script aceita uma repetição por código.
+- **Tempo máximo.** A pilha que passa do limite é encerrada e a falha fica gravada. O limite é três vezes a duração da linha de base, com piso de um minuto; sem ele, duas horas. Quando a tarefa de pilha rápida troca o comando, o limite da execução fica como estava. Uma rodada em curso também pode ser encerrada à mão, com `kill` no processo que o script mostra.
 
 Com isso, uma volta de tarefa roda a pilha de duas a três vezes, em vez de cinco ou seis: depois do implementador, depois do testador e, se o merge mudou o código, na integração.
+
+O que sobra é o tamanho da própria pilha. Quando ela passa de 5 minutos, deixá-la rápida é a primeira tarefa da limpeza, como está em [Preparação do projeto](#preparação-do-projeto).
 
 O que o script precisa do projeto:
 
@@ -374,7 +381,7 @@ Se você usa `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`, que tira o pe
 
 | Perfil | Modelo | Esforço | Altera | Quando entra |
 |---|---|---|---|---|
-| Orquestrador (`/fluxo` e `/preparar`) | opus | high | Artefatos; no `/preparar`, os arquivos base; a orientação, só com proposta que você aprovou | Sempre. É a sessão principal. |
+| Orquestrador (`/fluxo` e `/preparar`) | opus | high | Artefatos; no `/preparar`, os arquivos base; a orientação, só com proposta que você aprovou e, na tarefa de pilha rápida, o comando da pilha | Sempre. É a sessão principal. |
 | inspetor | opus | high | Nada | Uma vez por projeto, no `/preparar`. |
 | planejador | opus | high | Nada | No início de cada feature, dispensado em pedido pequeno. E quando uma tarefa bloqueia. |
 | implementador | opus | medium | Código e documentação junto do código | Um por tarefa. |
@@ -393,9 +400,9 @@ O modelo e o esforço escritos no cabeçalho de `/fluxo` e de `/preparar` valem 
 
 ### O que cada um faz
 
-- **Inspetor.** Examina o repositório inteiro e entrega o diagnóstico. Comando que ele não rodou não entra como confirmado. Não roda nada que aponte para o banco ou para as integrações de produção.
+- **Inspetor.** Examina o repositório inteiro e entrega o diagnóstico. Comando que ele não rodou não entra como confirmado. Da pilha de testes, anota também o tempo e os testes mais lentos. Não roda nada que aponte para o banco ou para as integrações de produção.
 - **Planejador.** Lê o código, roda o sistema se precisar, escreve os critérios de aceite e divide em tarefas. Duas tarefas só são independentes se não tocam os mesmos arquivos. Quando uma tarefa bloqueia, analisa o bloqueio e escreve as perguntas para você.
-- **Implementador.** Confere a linha de base antes de começar, pelo comprovante da integração, implementa executando e só entrega com a pilha passando. Não altera teste existente para fazê-lo passar e não escreve os testes da feature. Pode contestar um teste do testador que considere errado.
+- **Implementador.** Confere a linha de base antes de começar, pelo comprovante da integração, implementa executando e só entrega com a pilha passando. Não altera teste existente para fazê-lo passar e não escreve os testes da feature. Na tarefa de pilha rápida, pode ajustar um teste existente só no que o impede de rodar junto com os outros. Pode contestar um teste do testador que considere errado.
 - **Testador.** Lê os critérios de aceite antes do diff e escreve pelo menos um teste por critério. Se acha defeito, reprova com o teste que falha; não conserta o código.
 - **Revisor.** Procura critério não atendido, defeito, teste que só confirma a implementação, código desnecessário, slop da lista que o diff acrescenta, documentação de módulo desatualizada e alteração indevida nos arquivos de orientação. Todo bloqueante tem arquivo, linha e cenário. Também arbitra teste contestado.
 - **Verificador de tela.** Sobe a aplicação da tarefa em uma porta temporária e a usa pelo navegador, como uma pessoa, com as contas de teste. Tira uma captura por passo e tenta também os caminhos errados. Não consulta banco, API nem código.
@@ -512,6 +519,7 @@ Tudo o que acontece fica em arquivo, para a execução poder ser retomada e para
       limite                     tempo máximo de uma rodada, em segundos
       <código>.txt               comprovante: resultado, duração e resumo da rodada
       <código>.log               saída completa da rodada
+    pilha-nova/                  só na tarefa de pilha rápida: o comando novo e os comprovantes dele, até ela integrar
     decisoes.md                  o que foi decidido sem perguntar
     aprendizado.md               reprovações e propostas de correção
     documentacao.md              saída do documentador
@@ -630,7 +638,7 @@ Cada roteiro percorrido com sucesso pode virar um teste automatizado de navegado
 - **Skills locais.** Depois das duas criadas na preparação, uma skill nova só nasce quando um agente errou o mesmo procedimento duas vezes. Se o procedimento cabe em um script, a skill apenas manda rodá-lo.
 - **Documentação em dia.** A que fica junto do código é atualizada pelo implementador e cobrada pelo revisor. A compartilhada é atualizada pelo documentador, uma vez, depois da integração, para tarefas paralelas não conflitarem no mesmo arquivo.
 - **Aprendizado.** Motivo de reprovação repetido em duas tarefas vira proposta de correção, nesta ordem de preferência: checagem automática, skill, linha no `AGENTS.md`.
-- **Ninguém edita a orientação sozinho.** Fora do `/preparar`, `AGENTS.md`, `CLAUDE.md`, regras e skills só mudam com a sua aprovação, pela seção de propostas do relatório. A proposta traz o texto exato, e quem aplica a que você aprovou é o orquestrador, em um commit próprio, sem implementador nem revisor. Proposta de checagem automática aprovada vira tarefa comum.
+- **Ninguém edita a orientação sozinho.** Fora do `/preparar`, `AGENTS.md`, `CLAUDE.md`, regras e skills só mudam com a sua aprovação, pela seção de propostas do relatório. A proposta traz o texto exato, e quem aplica a que você aprovou é o orquestrador, em um commit próprio, sem implementador nem revisor. Proposta de checagem automática aprovada vira tarefa comum. A outra exceção é a tarefa de pilha rápida: quando ela integra, o orquestrador troca o comando da pilha e o tempo dela no `AGENTS.md` e na skill de testes, sem esperar outra aprovação, porque a troca é a própria tarefa.
 
 ## O que continua com você
 

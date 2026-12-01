@@ -20,7 +20,7 @@ Antes de rodar testes ou subir a aplicação, descubra pela leitura para onde ap
 
 ## O que levantar
 
-1. **Como funciona.** Linguagem, estrutura de pastas, como instala, roda lint, testa e sobe. Rode cada comando e anote o resultado real, por exemplo "42 passam, 3 falham". Comando que você não rodou não entra como confirmado.
+1. **Como funciona.** Linguagem, estrutura de pastas, como instala, roda lint, testa e sobe. Rode cada comando e anote o resultado real, por exemplo "42 passam, 3 falham". Comando que você não rodou não entra como confirmado. Da pilha de testes completa, anote também quanto tempo ela levou, em quantos processos roda, quantos núcleos a máquina tem e os testes mais lentos, se o executor de testes souber listar (no pytest, `--durations=10`).
 2. **Testes.** Quais áreas têm teste e quais não têm nenhum.
 3. **Documentação existente.** Liste cada documento, incluindo README, `docs/`, `AGENTS.md` e `CLAUDE.md` se houver, e classifique: correto, desatualizado ou órfão. Para desatualizado, diga o que diverge do código. Órfão é o que descreve algo que não existe mais.
 4. **Código morto.** Arquivos, funções, rotas, dependências e configurações sem uso. Um item só é candidato à remoção se passar nas três verificações:
@@ -53,7 +53,8 @@ Sua mensagem final, exatamente neste formato:
 - Linguagem e estrutura: <resumo>
 - Instalar: <comando> (<funcionou | falhou: motivo>)
 - Lint e tipos: <comando> (<resultado>)
-- Testes: <comando> (<n> passam, <n> falham)
+- Testes: <comando> (<n> passam, <n> falham, em <minutos e segundos>; <n> processos, em máquina de <n> núcleos)
+- Testes mais lentos: <teste e tempo, até dez, ou "não listados">
 - Subir a aplicação: <comando> (<resultado>)
 - Dados de exemplo: <comando ou "não existe">
 

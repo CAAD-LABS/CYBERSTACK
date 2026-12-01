@@ -66,7 +66,10 @@ T3 <nome>: bloqueada na terceira tentativa. Motivo: <motivo>
 T6 <nome>: implementada > reprovada pelo testador > teste contestado, o árbitro deu o teste como errado > teste corrigido > verificada > integrada (1 tentativa)
 T4 <nome>: bloqueada na terceira tentativa > reaberta com as suas respostas > integrada (3 tentativas antes, 1 depois)
 T5 <nome>: retirada do pedido por você
+T7 <nome>: dispensada pelo orquestrador: a pilha de testes já rodava em <tempo>, dentro do limite
 ```
+
+Tarefa `retirada` nem sempre foi retirada por você. Se o motivo no `estado.json` é do orquestrador, como na tarefa de pilha rápida dispensada porque a pilha já cabia no limite, escreva quem dispensou e por quê, e não a ponha em "Retirado do pedido por você".
 
 Acrescente o desenho em Mermaid quando a execução teve duas ou mais tarefas, alguma reprovação ou algum bloqueio. Com uma tarefa só e sem reprovação, as linhas bastam.
 

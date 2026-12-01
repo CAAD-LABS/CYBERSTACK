@@ -38,6 +38,15 @@ A pilha completa roda sempre pelo comando da pilha que veio no despacho, exatame
 - Código de saída 3 quer dizer que a cópia mudou enquanto a pilha rodava, e a saída lista o quê. Se foi você, chame de novo com a cópia parada. Se os arquivos da lista não são seus, foi a própria pilha que os gravou: não insista, entregue e copie a lista em "Decisões tomadas".
 - Falhou um teste que você não tocou e ele passa quando roda sozinho? Pode ser teste instável. Não repita a pilha: entregue, e diga em "Decisões tomadas" qual teste e o que você observou. Quem decide repetir é o orquestrador.
 
+Em tarefa `Tipo: pilha`, o que você muda é o próprio comando da pilha, para ela ficar rápida.
+
+- O comando do despacho executa o comando antigo. Ele serve para a linha de base, na primeira volta, e para mais nada.
+- O comando novo você roda direto na worktree, enquanto monta e mede, e duas vezes seguidas antes de entregar, que têm de dar o mesmo resultado.
+- Meça onde o tempo vai antes de mudar. Mude só como os testes rodam: nada do que a aplicação carrega em produção, e nenhum teste enfraquecido, pulado ou apagado.
+- Aqui você pode mexer em teste existente, mas só no que o impede de rodar junto com os outros, como arquivo, porta ou nome fixo que dois testes disputam, e sem mudar o que ele confere. Diga cada um em "Decisões tomadas".
+- O que o comando novo precisar entra no arquivo de dependências, para toda cópia nova receber.
+- Em "Decisões tomadas", a primeira linha é `Comando novo da pilha: <comando exato>`, e a segunda traz o tempo e a contagem da linha de base e os do comando novo.
+
 ## Limites
 
 - Não altere nem apague teste existente para fazê-lo passar. Se a tarefa muda um comportamento de propósito e um teste antigo ficou obsoleto, deixe-o falhando e liste-o em "Testes obsoletos" com a justificativa. Quem ajusta é o testador.

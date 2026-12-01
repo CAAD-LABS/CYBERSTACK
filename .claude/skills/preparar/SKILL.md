@@ -49,12 +49,13 @@ Regras:
 Escreva `.cyberstack/preparacao/plano.md` no mesmo formato de plano do `planejador`, com critérios de aceite e tarefas, nesta ordem:
 
 1. **Banco fora do alcance.** Se o diagnóstico mostra o caminho do banco fixo no código, ou outro caminho pelo qual um teste ou uma cópia de trabalho abriria o banco de produção, a adequação que resolve isso é a primeira tarefa do plano, sozinha, com a linha `- Tipo: banco`, e todas as outras dependem dela. É a única mudança feita sem rede de segurança: um teste gravando no banco de produção é pior que uma mudança pequena sem teste. Ela muda só o necessário, e os critérios dela são: o caminho do banco vem da variável `BANCO`; sem a variável, a aplicação para com erro e não abre banco nenhum; os testes passam a rodar em banco próprio.
-2. **Rede de segurança.** Para cada área sem teste que a limpeza vai tocar, uma tarefa com a linha `- Tipo: testes`, que registra o comportamento atual, certo ou errado. Nada é removido de uma área sem teste.
-3. **Adequação à entrega.** Uma tarefa para cada um dos outros itens que o diagnóstico marcou como fora do padrão na seção "Entrega": banco fora do modo WAL, falta do endereço de verificação, migração que não pode rodar duas vezes, falta do comando de contas de teste. O comando de contas de teste cria uma conta para cada perfil de usuário, com nome que deixa claro que é de teste e senha forte gerada na hora; não mexe em conta que já existe; grava as credenciais no arquivo de `CONTAS_ARQUIVO`, fora do repositório e legível só pelo dono; e pode rodar duas vezes. A tarefa que o cria preenche `CONTAS_DE_TESTE` em `deploy/config.env`.
-4. **Remoção de código morto.** Somente os itens de "Candidatos à remoção". Uma tarefa por grupo coeso. Cada tarefa lista exatamente o que sai.
-5. **Slop.** Somente os itens de "Slop" do diagnóstico, menos os de erro engolido. Uma tarefa por tipo de slop em cada área, com a lista exata de arquivo e linha. Duplicação vira uma só, com os chamadores apontando para a que fica; abstração de um uso volta para dentro do chamador.
-6. **Estrutura.** Uma tarefa por movimento ou junção, com a lista de arquivos e as referências a atualizar.
-7. **Documentação.** A documentação desatualizada ou órfã não vira tarefa: o documentador corrige no fim, a partir do diagnóstico.
+2. **Pilha rápida.** Se a pilha de testes completa levou mais de 5 minutos no diagnóstico, ou o inspetor não a rodou por causa do banco, deixá-la rápida é a primeira tarefa depois da `Tipo: banco`, sozinha, com a linha `- Tipo: pilha`, e todas as outras dependem dela. Cada tarefa do plano roda a pilha inteira mais de uma vez, e a rede de segurança ainda vai aumentá-la. Ela muda como os testes rodam, e não o que a aplicação faz. Os meios de costume são dois, e a tarefa usa o que bastar para cumprir os critérios: rodar os testes em paralelo, com número fixo de processos, e baratear só dentro dos testes o custo que existe para proteger a produção, como o embaralhamento de senha. Teste existente só muda no que o impede de rodar junto com os outros, sem mudar o que ele confere. O bloco dela traz essas regras, o tempo e os testes mais lentos do diagnóstico. A lista de arquivos dela é por tipo, e não por nome: as pastas de teste, a configuração do executor de testes, que pode nascer na tarefa, e o arquivo de dependências em que ele está. Os critérios dela são: pelo comando novo, a pilha completa termina em menos de 5 minutos nesta máquina; rodam os mesmos testes do comando antigo, com os mesmos pulados; duas rodadas seguidas dão o mesmo resultado; um arquivo de teste sozinho continua rodando pelo comando de antes; nada do que a aplicação carrega em produção muda.
+3. **Rede de segurança.** Para cada área sem teste que a limpeza vai tocar, uma tarefa com a linha `- Tipo: testes`, que registra o comportamento atual, certo ou errado. Nada é removido de uma área sem teste.
+4. **Adequação à entrega.** Uma tarefa para cada um dos outros itens que o diagnóstico marcou como fora do padrão na seção "Entrega": banco fora do modo WAL, falta do endereço de verificação, migração que não pode rodar duas vezes, falta do comando de contas de teste. O comando de contas de teste cria uma conta para cada perfil de usuário, com nome que deixa claro que é de teste e senha forte gerada na hora; não mexe em conta que já existe; grava as credenciais no arquivo de `CONTAS_ARQUIVO`, fora do repositório e legível só pelo dono; e pode rodar duas vezes. A tarefa que o cria preenche `CONTAS_DE_TESTE` em `deploy/config.env`.
+5. **Remoção de código morto.** Somente os itens de "Candidatos à remoção". Uma tarefa por grupo coeso. Cada tarefa lista exatamente o que sai.
+6. **Slop.** Somente os itens de "Slop" do diagnóstico, menos os de erro engolido. Uma tarefa por tipo de slop em cada área, com a lista exata de arquivo e linha. Duplicação vira uma só, com os chamadores apontando para a que fica; abstração de um uso volta para dentro do chamador.
+7. **Estrutura.** Uma tarefa por movimento ou junção, com a lista de arquivos e as referências a atualizar.
+8. **Documentação.** A documentação desatualizada ou órfã não vira tarefa: o documentador corrige no fim, a partir do diagnóstico.
 
 Todo plano de limpeza tem estes critérios de aceite, além dos específicos:
 
@@ -62,9 +63,9 @@ Todo plano de limpeza tem estes critérios de aceite, além dos específicos:
 - nenhum comportamento observável muda;
 - nenhum arquivo fora da lista da tarefa é alterado.
 
-O primeiro e o terceiro são critérios de processo: quem confere é o orquestrador, pela pilha e pela lista de arquivos do commit, e eles não pedem teste novo. A tarefa `Tipo: banco` não tem o primeiro: a pilha não roda antes dela.
+O primeiro e o terceiro são critérios de processo: quem confere é o orquestrador, pela pilha e pela lista de arquivos do commit, e eles não pedem teste novo. A tarefa `Tipo: banco` não tem o primeiro: a pilha não roda antes dela. Na `Tipo: pilha`, o lugar dele é dos três primeiros critérios dela, que também são de processo.
 
-Tarefas que tocam os mesmos arquivos dependem uma da outra. Fora a `Tipo: banco`, que vem antes de tudo, toda tarefa de adequação, remoção, slop ou estrutura depende das tarefas `Tipo: testes` da área que ela toca, menos as de slop que só tiram comentário ou arquivo de trabalho de agente, porque não mexem em código que roda: a ordem acima não basta, porque o `/fluxo` dispara junto tudo o que não tem dependência. Remoções em áreas distintas podem ser independentes entre si.
+Tarefas que tocam os mesmos arquivos dependem uma da outra. Fora a `Tipo: banco` e a `Tipo: pilha`, que vêm antes de tudo, nessa ordem, toda tarefa de adequação, remoção, slop ou estrutura depende das tarefas `Tipo: testes` da área que ela toca, menos as de slop que só tiram comentário ou arquivo de trabalho de agente, porque não mexem em código que roda: a ordem acima não basta, porque o `/fluxo` dispara junto tudo o que não tem dependência. Remoções em áreas distintas podem ser independentes entre si.
 
 Fica fora do plano: os "Suspeitos", que viram dúvida para o usuário, os demais "Riscos", que são dele para resolver, e o erro engolido. Tirar um `except` muda o que o sistema faz quando dá erro, então cada um vira pergunta: o erro deve aparecer, ser tratado de outro jeito ou continuar ignorado de propósito.
 
@@ -111,6 +112,7 @@ Mostre ao usuário exatamente isto e pare:
 
 ## 3. Plano de limpeza
 - Antes de tudo: <adequação do caminho do banco, ou "não precisa">
+- Pilha de testes: <tempo medido>, <dentro do limite de 5 minutos | acima do limite: a pilha rápida vem antes das outras tarefas> | não medida por causa do banco: a pilha rápida entra no plano, e o `/fluxo` a dispensa se a pilha couber no limite
 - Rede de segurança: <n> tarefas de teste em <áreas>
 - Adequação à entrega: <itens>
 - Remoção: <n> itens. <os maiores, em uma linha>

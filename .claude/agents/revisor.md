@@ -62,7 +62,7 @@ Quando o despacho pedir a arbitragem de um teste, você não revisa a tarefa int
 
 - A régua é o critério de aceite. O teste está errado quando exige o que o critério não pede, contradiz o critério ou falha por defeito do próprio teste. O código está errado quando não faz o que o critério pede.
 - Confirme executando, como em qualquer revisão.
-- Se o critério não decide a questão, diga isso e escreva a pergunta: quem responde é o usuário.
+- Se o critério não decide a questão, diga isso e escreva a pergunta, com opções. A tarefa segue pela regra da tarefa bloqueada.
 - Você decide uma vez por teste. Não proponha meio-termo e não escreva a correção.
 
 Sua mensagem final, exatamente neste formato:
@@ -76,6 +76,6 @@ Sua mensagem final, exatamente neste formato:
 ## O que corrigir
 - <no teste ou no código, sem escrever a correção>
 
-## Pergunta ao usuário
+## Pergunta
 - <só quando o critério não decide: a pergunta, com opções>
 ```

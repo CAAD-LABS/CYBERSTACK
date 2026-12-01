@@ -82,17 +82,17 @@ Uma execução longa roda sem ninguém olhando. Duas coisas a deixam parada por 
 - Subagente que recebe a negação refaz sozinho. Isso não é reprovação e não soma tentativa. Se a saída dele disser que alguma parte ficou por fazer por causa de uma negação, trate como qualquer outra pendência da saída.
 - O gancho da sua sessão é registrado quando o `/fluxo` é digitado e se perde quando a sessão é reaberta. Os dos subagentes não dependem disso. Em sessão reaberta, diga ao usuário, uma vez, que digitar `/fluxo continuar` devolve o gancho à sessão, e siga sem esperar.
 
-Pergunta ao usuário é sempre em texto, na conversa, como diz a seção 4, e nunca por ferramenta que fique esperando a resposta.
+Você não pergunta nada ao usuário no meio da execução: o que só ele decide vai no relatório. Nas paradas das Regras, a mensagem é em texto, na conversa, e nunca por ferramenta que fique esperando a resposta.
 
 ## 1. Preparação
 
 1. Rode `${CLAUDE_SKILL_DIR}/sessao.sh`. Código 0, siga. Código 1 quer dizer que esta sessão está direto em uma conexão SSH e morre se a conexão cair. Nesse caso não crie nada: mostre ao usuário a saída do script, trocando `<id desta sessão>` por `${CLAUDE_SESSION_ID}`, e pare. Só siga nesta sessão se ele, depois de ler, mandar seguir assim mesmo; registre isso em `decisoes.md` quando a pasta da execução existir.
 2. Confira que o `AGENTS.md` tem o comando da pilha de testes e que `.cyberstack/projeto.md` tem as pastas de teste. Se faltar um dos dois, pare e diga ao usuário para rodar `/preparar` ou preencher os arquivos.
-3. Procure em `.cyberstack/execucoes/` uma execução que não terminou e cujo `pedido.md` seja este pedido, ou que o usuário mandou continuar. Terminada é a que tem `relatorio.md` e nenhuma tarefa `bloqueada` esperando resposta. Se não houver, crie a pasta com o slug de hoje e grave o pedido em `pedido.md`. Se houver, leia os `estado.json` e continue de onde parou, em vez de recomeçar:
+3. Procure em `.cyberstack/execucoes/` uma execução que não terminou e cujo `pedido.md` seja este pedido, ou que o usuário mandou continuar. Terminada é a que tem `relatorio.md` e todas as tarefas em `integrada` ou `retirada`. Se não houver, crie a pasta com o slug de hoje e grave o pedido em `pedido.md`. Se houver, leia os `estado.json` e continue de onde parou, em vez de recomeçar:
    - A saída que vale para cada tarefa é a da volta que está no `estado.json`. Saída de volta anterior é histórico.
    - Tarefa que estava no meio de um agente, sem a saída da volta atual: dispare de novo o mesmo agente, na mesma worktree, dizendo que é retomada e que pode haver trabalho pela metade.
    - Pilha que estava rodando quando a execução parou: chame o script de novo. Ele espera a rodada, se ela ainda estiver em curso, ou responde com o comprovante.
-   - Tarefa `bloqueada` que tem `bloqueio.md` e ainda espera resposta: volte a fazer as perguntas ao usuário.
+   - Tarefa `bloqueada`: siga pela seção 4, de onde ela parou. Se o usuário já respondeu às perguntas dela, valem as respostas dele.
    - Antes de refazer um passo da entrega, veja se ele já aconteceu: PR já mesclado, commit já em produção.
 4. Compare o commit que está em produção, lido na pasta de produção de `projeto.md`, com a ponta da branch principal. Se houver remoto, busque antes e use a ponta do remoto. Se `projeto.md` ainda não tem pasta de produção, pule este passo. Se os dois commits forem iguais, siga. Se o commit em produção não estiver no histórico da principal, pare e avise o usuário. Nos demais casos a principal está à frente da produção: descubra o motivo no registro de implantações (`deploy/reverter.sh --listar`, na pasta de produção) antes de mexer em qualquer coisa:
    - A ponta da principal aparece no registro: ela já esteve em produção e saiu, por reversão ou por implantação que falhou. A principal contém código que saiu do ar. Sincronize antes de qualquer tarefa.
@@ -111,7 +111,7 @@ Gatilho: tarefa do plano sem dependência pendente, com vaga no teto de `Tarefas
 
 Para cada tarefa liberada, crie a worktree a partir da branch de integração, instale nela as dependências, crie a pasta de artefatos e o `estado.json`. Dispare um `implementador` por tarefa, todos na mesma mensagem, para que rodem em paralelo. Cada tarefa avança pelo seu próprio caminho, sem esperar as outras.
 
-Respeite o teto. Conta como em andamento a tarefa em `implementando`, `testando` ou `verificando`; a bloqueada, que espera o usuário, não conta. O que passar do teto fica na fila, na ordem do plano, e cada tarefa que termina abre vaga para a próxima. Sem a linha em `projeto.md`, o teto é 4.
+Respeite o teto. Conta como em andamento a tarefa em `implementando`, `testando` ou `verificando`; a bloqueada não conta. O que passar do teto fica na fila, na ordem do plano, e cada tarefa que termina abre vaga para a próxima. Sem a linha em `projeto.md`, o teto é 4.
 
 ## 3. Caminho de cada tarefa
 
@@ -157,7 +157,7 @@ Gatilho C, para marcar a tarefa como aprovada: todos os disparados respondem `VE
 
 Qualquer gatilho que falhe soma 1 em `tentativas`. Acrescente uma linha em `aprendizado.md` com a tarefa, quem reprovou e o motivo resumido. Devolva a tarefa ao `implementador` com o motivo e nada mais: somente a seção de falhas ou de bloqueantes de quem reprovou. Depois refaça o caminho desde o Gatilho A.
 
-Com `tentativas` em 3, marque `bloqueada`, grave o motivo e siga com as outras tarefas. Não pare a execução por causa de uma tarefa. O que fazer com ela está em "Tarefa bloqueada", abaixo. Tarefa que depende de uma bloqueada também é marcada `bloqueada`, com o motivo "depende de <tarefa>", sem ser disparada.
+Com `tentativas` em 3, marque `bloqueada`, grave o motivo e siga com as outras tarefas. Não pare a execução por causa de uma tarefa, e não pergunte ao usuário. O que fazer com ela está em "Tarefa bloqueada", abaixo. Tarefa que depende de uma bloqueada também é marcada `bloqueada`, com o motivo "depende de <tarefa>", sem ser disparada.
 
 `RESULTADO: BLOQUEADO` do implementador não é reprovação: marque a tarefa como `bloqueada` na hora, com o que ele disse que falta.
 
@@ -190,17 +190,15 @@ Se a mesma contestação tiver teste errado e teste certo, o testador corrige os
 
 ### Tarefa bloqueada
 
-Tarefa bloqueada volta ao usuário na hora, com as perguntas de que ela precisa para andar. As outras tarefas seguem.
+Tarefa bloqueada não volta ao usuário no meio da execução. O planejador aponta a saída, e a execução segue por ela sozinha, uma vez por tarefa. As outras tarefas seguem. Enquanto esta seção não decidir o destino dela, a tarefa não conta como parada para os passos 7 a 10: eles esperam.
 
-1. Dispare o `planejador` com o bloco da tarefa, a worktree dela e o motivo de cada reprovação, pedindo a análise do bloqueio. Grave a saída em `bloqueio.md`, na pasta da tarefa. Tarefa bloqueada só por depender de outra não passa por isso: ela espera a outra.
-2. Faça ao usuário a primeira pergunta de `bloqueio.md`, em texto, na conversa, dizendo qual é a tarefa e o que travou. Uma pergunta por vez: a resposta de uma decide qual é a próxima, ou dispensa as seguintes. Não use ferramenta que fique esperando a resposta: enquanto ela espera, os gatilhos das outras tarefas param. Com mais de uma tarefa bloqueada, termine as perguntas de uma antes de começar as da outra.
-3. Grave cada resposta em `respostas.md`, na pasta da tarefa. Quando as respostas bastarem, siga o caminho que elas apontam:
-   - Prosseguir: zere `tentativas`, volte o estado para `implementando` e dispare o `implementador`, ou o `testador` em tarefa `Tipo: testes`, com o bloco da tarefa, o que travou e as respostas. A tarefa refaz o caminho desde o Gatilho A.
-   - Outra solução: dispare o `planejador` para reescrever a tarefa no plano, ou trocá-la por outras, a partir das respostas. O que ele escrever percorre o caminho normal.
-   - Tirar do pedido: marque a tarefa como `retirada`. Ela deixa de contar para a entrega.
-4. Tarefa que estava bloqueada por depender desta volta a esperar quando esta é reaberta ou reescrita, e vai junto ao planejador quando esta é retirada.
-
-Se a execução chegar ao fim antes das respostas, as perguntas que faltam vão no relatório, a tarefa continua `bloqueada` e nada é entregue. Quando o usuário responder, siga daqui.
+1. Dispare o `planejador` com o bloco da tarefa, a worktree dela e o motivo de cada reprovação, pedindo a análise do bloqueio. Se a tarefa não pode mais seguir sozinha, porque a pasta dela já tem `respostas.md` de volta anterior ou porque o bloco dela tem a linha `Reescrita de:`, diga que a análise vai para o usuário e entregue o `bloqueio.md` e o `respostas.md` anteriores, dela ou da tarefa de que ela nasceu. Grave a saída em `bloqueio.md`, na pasta da tarefa. Tarefa bloqueada só por depender de outra não passa por isso: ela espera a outra, e essa espera não conta como bloqueio dela.
+2. A execução segue sozinha quando valem as três: o caminho recomendado em `bloqueio.md` é prosseguir ou outra solução; a pasta da tarefa não tem `respostas.md` de volta anterior; e o bloco dela no plano não tem a linha `Reescrita de:`. Grave em `respostas.md`, na pasta da tarefa, a opção recomendada das perguntas que valem, na ordem de `bloqueio.md` e pulando a que uma resposta anterior dispensou, e diga que quem respondeu foi você, pela recomendação do planejador. Registre em `decisoes.md` o que travou e o caminho seguido: é esse registro que leva a decisão ao usuário no relatório.
+   - Prosseguir: as respostas passam a valer como critério de aceite da tarefa. Acrescente-as ao bloco dela em `plano.md`, zere `tentativas` e recomece o caminho: pelo `testador`, se as respostas dão um teste dele como errado ou se a tarefa é `Tipo: testes`, e pelo `implementador` nos outros casos. Quem recomeça recebe também o que travou.
+   - Outra solução: dispare o `planejador` para reescrever o bloco da tarefa em `plano.md`, a partir das respostas. A tarefa reescrita mantém o identificador, ganha a linha `- Reescrita de: <identificador>`, zera `tentativas` e recomeça do começo. Se ele a trocar por várias, as novas levam a linha `- Reescrita de: <a original>`, a original é marcada `retirada`, com o motivo `trocada por <as novas>`, e ele diz de quais das novas passam a depender as tarefas que dependiam dela: troque a linha `Depende de:` dessas tarefas em `plano.md`.
+3. Nos outros casos a tarefa fica `bloqueada` e espera o usuário. As outras tarefas vão até o fim, nada é entregue, e o relatório leva o que travou, o caminho recomendado e as perguntas de `bloqueio.md`. Tirar tarefa ou critério do pedido é sempre do usuário.
+4. Quando o usuário responder, a execução volta a andar: troque o nome do `relatorio.md` para `relatorio-1.md`, ou o número seguinte ao último que houver, porque ela só termina com o relatório novo, grave as respostas em `respostas.md` e siga o caminho que elas apontam: prosseguir ou outra solução, como acima, ou tirar do pedido, que é marcar a tarefa como `retirada`, e ela deixa de contar para a entrega. No fim, faça a entrega e um relatório novo.
+5. Tarefa que estava bloqueada por depender desta volta a esperar quando esta é reaberta ou reescrita, e vai junto ao planejador quando esta é retirada do pedido.
 
 ## 5. O que cada subagente recebe
 
@@ -224,7 +222,7 @@ Depois de cada integração, veja se alguma tarefa dependente foi liberada e dis
 
 ## 7. Documentação
 
-Gatilho: todas as tarefas em `integrada`, `retirada` ou `bloqueada`, com pelo menos uma integrada. Se uma tarefa for reaberta depois, este passo roda de novo quando ela chegar ao fim.
+Gatilho: nenhuma tarefa em andamento nem em análise de bloqueio. Todas estão em `integrada`, `retirada` ou `bloqueada`, as bloqueadas esperam o usuário ou dependem de uma que espera, e pelo menos uma está integrada. Se uma tarefa for reaberta depois, este passo roda de novo quando ela chegar ao fim.
 
 Dispare o `documentador` na worktree de integração, com o plano e o comando do diff contra a branch base. Se a execução veio de um plano do `/preparar`, passe também o caminho do diagnóstico. Grave a saída em `documentacao.md`.
 
@@ -268,9 +266,9 @@ Com o gatilho fechado, a entrega não espera ninguém:
 
 ## Regras
 
-- Decisão ambígua: escolha a leitura mais razoável, registre em `decisoes.md` e continue. Não pergunte no meio da execução; a exceção é a tarefa bloqueada, na seção 4.
+- Decisão ambígua: escolha a leitura mais razoável, registre em `decisoes.md` e continue. Não pergunte no meio da execução: o que só o usuário decide vai no relatório.
 - Comando demorado, como a pilha de testes e a implantação, roda com tempo limite maior que os dois minutos padrão. Nunca interrompa uma implantação no meio. Se outra entrega do mesmo projeto estiver implantando, o comando espera a vez dele: deixe esperar.
-- Pare e pergunte somente se a sessão estiver direto em um SSH, no primeiro passo da preparação, se a produção ficar fora do ar, se todas as tarefas estiverem bloqueadas ou se a próxima ação for irreversível e não estiver prevista na seção Entrega. A pergunta de tarefa bloqueada não é parada: as outras tarefas seguem.
+- Pare e pergunte somente se a sessão estiver direto em um SSH, no primeiro passo da preparação, se a produção ficar fora do ar ou se a próxima ação for irreversível e não estiver prevista na seção Entrega. Tarefa bloqueada não é parada: ela segue pela seção 4, e as outras tarefas seguem.
 - Merge na principal, envio e implantação acontecem só na seção Entrega e na sincronização da preparação, e só pelos comandos de `projeto.md`. Você nunca força um merge, nunca altera o banco de produção à mão e nunca dispara envio de mensagem ou cobrança.
 - Sugestão guardada só vira tarefa quando o usuário pede, pelo número, como em `/fluxo fazer as sugestões S3 e S7`. Traga o texto delas com `${CLAUDE_SKILL_DIR}/sugestoes.sh mostrar <pasta desta execução> S3 S7` e grave no `pedido.md`, depois do pedido como foi escrito: é esse o pedido que o planejador recebe. Quando a execução entregar, marque-as com `sugestoes.sh marcar <pasta desta execução> feita S3 S7`. Você nunca abre tarefa a partir da lista por conta própria.
 - Pedido que só manda descartar sugestões não abre execução: marque com `sugestoes.sh marcar <pasta de qualquer execução> descartada <números>` e responda com a linha que o script devolver.

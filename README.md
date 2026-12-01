@@ -62,7 +62,7 @@ flowchart TD
         end
 
         REP["Reprovação<br/>soma uma tentativa"]
-        BLQ["Tarefa bloqueada<br/>volta para você com perguntas"]
+        BLQ["Tarefa bloqueada<br/>o planejador aponta a saída"]
         INT["Integração serial<br/>uma tarefa por vez"]
         DOC["Documentador<br/>documentação compartilhada"]
         GD{{"Gatilho D: só documentação alterada"}}
@@ -79,6 +79,7 @@ flowchart TD
         GC -.-> REP
         REP -.-> IMP
         REP -.-> BLQ
+        BLQ -.->|"segue pela saída recomendada, uma vez"| IMP
     end
 
     subgraph ENT["3. Entrega automática"]
@@ -110,7 +111,7 @@ flowchart TD
     PONTE -->|"o que não travava a entrega"| SUG
     SUG -.->|"só quando você pede: /fluxo fazer as sugestões S3 e S7"| U
     U -.->|"reverter.sh, quando você quiser"| VOLTA
-    BLQ -.->|"perguntas na hora; a resposta reabre a tarefa"| U
+    BLQ -.->|"travou de novo: nada é entregue, e as perguntas vão no relatório"| PONTE
 ```
 
 Linhas tracejadas são os caminhos de falha, de espera e de reversão.
@@ -123,7 +124,7 @@ Linhas tracejadas são os caminhos de falha, de espera e de reversão.
 - **Testes depois da implementação,** por um agente que parte dos critérios de aceite e não do código.
 - **Todos executam, poucos alteram.** Qualquer agente roda a aplicação e os testes na sua cópia do código. A restrição é sobre o que cada um pode modificar.
 - **Paralelismo por subagentes.** O orquestrador dispara várias cópias do mesmo perfil, cada uma em sua cópia do código. A integração é serial. Um teto em `projeto.md` diz quantas tarefas andam ao mesmo tempo.
-- **Continuidade sem você.** Fim de etapa por condição verificável, limite de tentativas e estado gravado em arquivo. Nenhum agente fica esperando uma pessoa: a sessão é conferida antes de começar, e a confirmação que apareceria na tela é negada na hora.
+- **Continuidade sem você.** Fim de etapa por condição verificável, limite de tentativas e estado gravado em arquivo. Nenhum agente fica esperando uma pessoa: a sessão é conferida antes de começar, a confirmação que apareceria na tela é negada na hora, e a tarefa que trava segue pela saída que o planejador recomenda.
 - **Entrega automática, com volta garantida.** Quando todos os gatilhos passam, o trabalho vai para a principal e para produção sem esperar você. Toda entrega pode ser desfeita com um comando.
 - **Um único relatório,** em formato fixo, com o desenho do que aconteceu e as dúvidas numeradas. Dúvida é só o que precisa de resposta; sugestão vai para uma lista guardada e só vira tarefa quando você pede.
 - **Orientação em fonte única.** `AGENTS.md` é o arquivo real; `CLAUDE.md` só o importa.
@@ -208,7 +209,7 @@ flowchart TD
     D --> E
     E --> A
     A -->|estado final em arquivo| P
-    T -.->|tarefa bloqueada: perguntas na hora| U
+    T -.->|tarefa que trava duas vezes: perguntas no relatório| P
 ```
 
 No Claude Code, quem conversa com você é sempre a sessão principal, que faz o papel de orquestrador. A ponte é um subagente que escreve o relatório lendo só os artefatos, e o orquestrador repassa o texto sem alterar.
@@ -260,8 +261,8 @@ flowchart TD
     end
 
     GC --> INT["Integração serial<br/>uma tarefa por vez"]
-    REP -.->|terceira tentativa| BLQ["Tarefa bloqueada<br/>volta para você com perguntas"]
-    BLQ -.->|sua resposta reabre a tarefa| IMP
+    REP -.->|terceira tentativa| BLQ["Tarefa bloqueada<br/>o planejador aponta a saída"]
+    BLQ -.->|segue pela saída recomendada, uma vez| IMP
 ```
 
 Há dois pontos de disparo em leque: o orquestrador abre um implementador por tarefa independente, e o Gatilho B abre revisor, verificador de tela e segurança ao mesmo tempo sobre o mesmo diff. Entre eles o disparo é em série. Os três usam a mesma cópia do código, mas cada um sobe a aplicação com banco de exemplo e porta próprios, em uma pasta temporária fora dela, para um não interferir no outro.
@@ -401,7 +402,7 @@ O modelo e o esforço escritos no cabeçalho de `/fluxo` e de `/preparar` valem 
 ### O que cada um faz
 
 - **Inspetor.** Examina o repositório inteiro e entrega o diagnóstico. Comando que ele não rodou não entra como confirmado. Da pilha de testes, anota também o tempo e os testes mais lentos. Não roda nada que aponte para o banco ou para as integrações de produção.
-- **Planejador.** Lê o código, roda o sistema se precisar, escreve os critérios de aceite e divide em tarefas. Duas tarefas só são independentes se não tocam os mesmos arquivos. Quando uma tarefa bloqueia, analisa o bloqueio e escreve as perguntas para você.
+- **Planejador.** Lê o código, roda o sistema se precisar, escreve os critérios de aceite e divide em tarefas. Duas tarefas só são independentes se não tocam os mesmos arquivos. Quando uma tarefa bloqueia, analisa o bloqueio e aponta a saída recomendada, que a execução segue sozinha, uma vez.
 - **Implementador.** Confere a linha de base antes de começar, pelo comprovante da integração, implementa executando e só entrega com a pilha passando. Não altera teste existente para fazê-lo passar e não escreve os testes da feature. Na tarefa de pilha rápida, pode ajustar um teste existente só no que o impede de rodar junto com os outros. Pode contestar um teste do testador que considere errado.
 - **Testador.** Lê os critérios de aceite antes do diff e escreve pelo menos um teste por critério. Se acha defeito, reprova com o teste que falha; não conserta o código.
 - **Revisor.** Procura critério não atendido, defeito, teste que só confirma a implementação, código desnecessário, slop da lista que o diff acrescenta, documentação de módulo desatualizada e alteração indevida nos arquivos de orientação. Todo bloqueante tem arquivo, linha e cenário. Também arbitra teste contestado.
@@ -417,11 +418,13 @@ O modelo e o esforço escritos no cabeçalho de `/fluxo` e de `/preparar` valem 
 3. O caminho é refeito desde o Gatilho A.
 4. Na terceira tentativa a tarefa é marcada como bloqueada. As outras continuam, menos as que dependem dela, que ficam bloqueadas também.
 
-**Teste contestado.** O implementador não mexe em teste, mas pode contestar um teste do testador que considere errado. O revisor arbitra, uma vez por teste, com o critério de aceite como régua. Teste errado volta ao testador para correção, e a reprovação que ele causou deixa de contar. Teste certo volta ao implementador, sem nova contestação. Se o critério não decide, a tarefa bloqueia e a pergunta vai para você.
+**Teste contestado.** O implementador não mexe em teste, mas pode contestar um teste do testador que considere errado. O revisor arbitra, uma vez por teste, com o critério de aceite como régua. Teste errado volta ao testador para correção, e a reprovação que ele causou deixa de contar. Teste certo volta ao implementador, sem nova contestação. Se o critério não decide, a tarefa bloqueia e segue pela regra da tarefa bloqueada, abaixo.
 
 **Teste instável.** Falha que não está na linha de base, em teste que a tarefa não criou nem alterou, pode ser de teste que passa sozinho e falha de vez em quando. Antes de reprovar, o orquestrador roda só esse teste três vezes. Se falhar em alguma, é reprovação normal. Se passar nas três, ele anota o teste como instável, o que o leva ao relatório, e repete a pilha uma única vez. Se ela falhar de novo, é reprovação: o teste só falha junto com os outros, e a causa pode estar no código da tarefa. Só o orquestrador repete uma rodada, e o script aceita uma repetição por código; subagente relata a falha e segue.
 
-**Tarefa bloqueada volta para você, na hora.** O planejador analisa o bloqueio e escreve o que travou e a sequência de perguntas necessárias para prosseguir ou para chegar a outra solução. O orquestrador faz essas perguntas a você, uma por vez, sem parar as outras tarefas. Com as respostas, a tarefa é reaberta com tentativas novas, reescrita pelo planejador ou retirada do pedido. Se a execução terminar antes de você responder, as perguntas vão no relatório e nada é entregue até lá.
+**Tarefa bloqueada segue sozinha, uma vez.** A execução não para para perguntar. O planejador analisa o bloqueio e escreve o que travou, as perguntas cuja resposta destrava a tarefa, cada uma com a opção que ele recomenda, e o caminho recomendado: prosseguir, outra solução ou esperar você. Nos dois primeiros, o orquestrador segue sem perguntar: as respostas recomendadas passam a valer como critério da tarefa e ela é reaberta com tentativas novas, ou o planejador a reescreve. O relatório mostra isso entre as decisões tomadas por você, com o que travou e a opção seguida.
+
+A tarefa espera por você em três casos: quando o planejador recomenda esperar, porque falta algo que só você fornece ou porque a saída entregaria menos do que você pediu; quando ela bloqueia pela segunda vez; e quando bloqueia uma tarefa que já foi reescrita, ou que nasceu da troca de outra. Tirar tarefa ou critério do pedido é sempre seu. Nesses casos as outras tarefas vão até o fim, nada é entregue, e o relatório traz o que travou, o caminho recomendado e as perguntas, com a recomendada de cada uma. Quando você responde, a execução segue de onde parou.
 
 Se a pilha falhar depois de um merge na integração, o merge é desfeito e a tarefa é tratada como reprovada. O mesmo vale para conflito de merge. Nos dois casos, a tarefa volta ao implementador já com o código das outras tarefas integradas.
 
@@ -525,6 +528,7 @@ Tudo o que acontece fica em arquivo, para a execução poder ser retomada e para
     documentacao.md              saída do documentador
     entrega.md                   resultado da entrega e comando de reversão
     relatorio.md                 relatório da ponte, com o desenho
+    relatorio-<n>.md             relatório anterior, quando a execução voltou a andar com as suas respostas
     <tarefa>/
       estado.json                estado, tentativas e número da volta
       entrega-<volta>.md         saída do implementador
@@ -534,8 +538,8 @@ Tudo o que acontece fica em arquivo, para a execução poder ser retomada e para
       seguranca-<volta>.md       saída do revisor de segurança
       capturas-<volta>/          uma imagem por passo do roteiro
       arbitragem-<volta>.md      decisão do árbitro, se um teste for contestado
-      bloqueio-<volta>.md        o que travou e as perguntas para você, se a tarefa bloquear
-      respostas-<volta>.md       o que você respondeu
+      bloqueio-<volta>.md        o que travou, as perguntas e o caminho recomendado, se a tarefa bloquear
+      respostas-<volta>.md       as respostas, e se foram suas ou da recomendação seguida sozinha
 .claude/worktrees/
   <data>-<pedido>-integracao/    cópia do código da integração
   <data>-<pedido>-<tarefa>/      cópia do código de cada tarefa
@@ -555,7 +559,7 @@ Formato fixo, sempre com as mesmas nove seções:
 2. **O que foi entregue,** em linguagem simples, e o que não foi.
 3. **Como foi a execução:** o caminho que as tarefas percorreram.
 4. **Evidência:** testes, revisão, tela, segurança e documentação, com os números copiados dos artefatos.
-5. **Decisões tomadas por você:** o que os agentes escolheram sozinhos nos pontos ambíguos.
+5. **Decisões tomadas por você:** o que os agentes escolheram sozinhos nos pontos ambíguos, e a saída seguida quando uma tarefa travou.
 6. **Dúvidas:** só as que precisam de resposta, numeradas, com opções, a recomendada e o que fica parado. Respondíveis com algo como "1B, 2A". No fim, quantas sugestões foram para a lista e quais são as mais sérias.
 7. **Próximo passo:** o que acontece se você não fizer nada, e o comando para voltar à versão anterior.
 8. **Como testar:** endereço do sistema e roteiro guiado.
@@ -598,7 +602,7 @@ Revisor e segurança sempre têm o que sugerir, mesmo quando aprovam: uma melhor
 
 Agora a ponte separa:
 
-- **Dúvida** é a pergunta de tarefa bloqueada, a que tem algo parado esperando por ela, e a que é sobre o próprio pedido, quando ele era ambíguo e a outra leitura mudaria o que a entrega faz. Só essas entram na seção 6.
+- **Dúvida** é a pergunta de tarefa que continua bloqueada, a que tem algo parado esperando por ela, e a que é sobre o próprio pedido, quando ele era ambíguo e a outra leitura mudaria o que a entrega faz. Só essas entram na seção 6.
 - **Sugestão** é todo o resto. Não vira pergunta e não ganha recomendação. Vai para a lista do projeto, em `.cyberstack/execucoes/sugestoes.md`, uma por linha, com número, a tarefa e o perfil que a levantou:
 
 ```
@@ -611,7 +615,7 @@ Quem escreve na lista é o `sugestoes.sh`, a partir do bloco que a ponte põe no
 
 Nada da lista vira tarefa sozinho. Para fazer: `/fluxo fazer as sugestões S12 e S14`, que percorre o caminho normal e marca as feitas na entrega. Para descartar: `/fluxo descartar as sugestões S13 e S15`, ou apagar a linha. A lista fica fora do git, junto das execuções: ela pode trazer ponto de segurança do projeto, que não é para ir ao repositório.
 
-Dúvidas chegam juntas no relatório, enquanto os agentes seguem com a melhor suposição. Interrupção no meio só em dois casos: ação irreversível ou todas as tarefas bloqueadas. As perguntas de uma tarefa bloqueada chegam na hora, uma por vez, mas não interrompem nada: as outras tarefas seguem.
+Dúvidas chegam juntas no relatório, enquanto os agentes seguem com a melhor suposição. Ninguém pergunta nada no meio da execução. Ela só para em três casos: sessão direto em um SSH, logo no começo, produção fora do ar, e ação irreversível que a entrega não previa.
 
 ## Seu teste
 
@@ -649,7 +653,7 @@ Cada roteiro percorrido com sucesso pode virar um teste automatizado de navegado
 - Restaurar o banco de uma cópia, que apaga o que foi gravado depois dela.
 - Qualquer ação irreversível fora da entrega: exclusão de dados, envio a cliente.
 - Segredos versionados que o diagnóstico encontrar. Trocar credencial é com você.
-- Responder às perguntas das tarefas bloqueadas, e decidir os suspeitos de código morto e cada erro engolido.
+- Responder às perguntas de uma tarefa que travou duas vezes, ou que só anda com algo seu, e decidir os suspeitos de código morto e cada erro engolido.
 - O teste de uso. O agente julga bem "funciona" e "está quebrado", e pior "está agradável".
 - Aprovar ou recusar as propostas de melhoria.
 - Escolher, quando quiser, quais sugestões guardadas viram tarefa.

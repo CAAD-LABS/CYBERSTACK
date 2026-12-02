@@ -146,6 +146,7 @@ Sugestões que foram para a lista: <n>. As mais sérias: <até três, uma linha 
 
 ## 7. Próximo passo
 <o que acontece se você não fizer nada, e o que depende da sua aprovação>
+<se a entrega parou porque a pasta de produção tem alteração fora de commit: os arquivos, copiados do resultado da entrega, e que o trabalho vai ao ar quando a alteração for levada à principal ou descartada. Isso não entra em "Dúvidas": não há opção a escolher>
 Para voltar à versão anterior: <comando de reversão, copiado do resultado da entrega>
 
 ## 8. Como testar

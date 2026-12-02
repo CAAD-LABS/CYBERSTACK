@@ -85,7 +85,7 @@ flowchart TD
     subgraph ENT["3. Entrega automática"]
         GE{{"Gatilho E: tudo integrado, nada bloqueado"}}
         PR["PR e merge na principal"]
-        IMPL["implantar.sh, uma entrega por vez<br/>cópia do banco, código, migração, contas de teste, reinício"]
+        IMPL["implantar.sh, uma entrega por vez<br/>pasta conferida, cópia do banco, código, migração, contas de teste, reinício"]
         VS{{"Serviço ativo e respondendo?"}}
         AR["No ar<br/>produção é onde você testa"]
         VOLTA["Volta ao commit anterior<br/>principal sincronizada depois"]
@@ -437,6 +437,7 @@ flowchart TD
     GE{{"Gatilho E: tudo integrado e passando"}}
     PR["PR e merge na principal"]
     FI["Fila<br/>uma implantação por vez"]
+    CP{{"Pasta de produção sem alteração<br/>fora de commit"}}
     BK["Cópia do banco"]
     IM["Código, dependências, migração<br/>e contas de teste"]
     RS["Reinício do serviço"]
@@ -446,10 +447,13 @@ flowchart TD
     SY["Principal sincronizada<br/>commit novo com o conteúdo que está no ar"]
     FA["Produção fora do ar<br/>para tudo e avisa você"]
     NE["Nada mudou em produção<br/>tenta de novo e relata"]
+    NP["Nada mudou em produção<br/>relata os arquivos, sem tentar de novo"]
 
     GE --> PR
     PR --> FI
-    FI --> BK
+    FI --> CP
+    CP -->|limpa| BK
+    CP -.->|tem alteração| NP
     BK --> IM
     IM --> RS
     RS --> VS
@@ -464,11 +468,12 @@ flowchart TD
 
 **Como entrega.** O orquestrador abre o pull request com o resumo do plano e os vereditos e faz o merge. Em repositório sem pull request, avança a principal direto. Se o merge for recusado por conflito ou por regra do repositório, ele não força. Em seguida roda `deploy/implantar.sh` na pasta de produção, que:
 
-1. copia o banco SQLite, pela API de cópia do próprio SQLite, segura com o sistema no ar;
-2. coloca o código do commit e, com a configuração desse commit, instala dependências e roda a migração;
-3. reinicia o serviço;
-4. verifica, duas vezes seguidas, que o serviço está ativo e que o endereço de verificação responde;
-5. registra a implantação: data, commit, cópia do banco e resultado.
+1. confere que a pasta de produção não tem alteração fora de commit;
+2. copia o banco SQLite, pela API de cópia do próprio SQLite, segura com o sistema no ar;
+3. coloca o código do commit e, com a configuração desse commit, instala dependências e roda a migração;
+4. reinicia o serviço;
+5. verifica, duas vezes seguidas, que o serviço está ativo e que o endereço de verificação responde;
+6. registra a implantação: data, commit, cópia do banco e resultado.
 
 Na primeira implantação, o registro ganha também o commit que já estava no ar, para a primeira entrega ter para onde voltar.
 
@@ -477,6 +482,8 @@ Só uma implantação roda por vez em cada pasta de produção. Se duas entregas
 **Se a verificação falha,** o script volta sozinho ao commit que estava no ar e reinicia, sem rodar migração de novo. O orquestrador então devolve à principal o conteúdo que está no ar, com um commit novo, para ela não ficar com código que falhou.
 
 **Se o script para antes de trocar o código,** por falha de rede ou da cópia do banco, o orquestrador tenta mais uma vez. Se repetir, relata como não entregue e a principal fica à frente da produção até a próxima entrega.
+
+**Se a pasta de produção tem alteração fora de commit,** o script também para antes de trocar o código, e diz quais arquivos são. Vale para arquivo editado à mão e para arquivo solto no caminho de um arquivo que o commit traz. Sem essa conferência, a edição faria a entrega passar por quebrada, ou iria ao ar misturada com a versão nova, sem aviso. O orquestrador não tenta de novo e não mexe nesses arquivos: relata como não entregue, com a lista. Leve a alteração à principal pelo caminho normal, ou descarte, e a entrega vai na próxima vez; para não esperar, rode `deploy/implantar.sh` na pasta de produção. Não grave a alteração em commit ali: a pasta fica em commit solto, e o commit sairia do ar na troca seguinte. Projeto em que a instalação, a migração ou o próprio serviço escreve em arquivo rastreado pelo git é barrado em toda entrega: esse arquivo tem de sair do git.
 
 **Voltar uma versão quando você quiser.** Na pasta de produção:
 
@@ -487,7 +494,7 @@ Só uma implantação roda por vez em cada pasta de produção. Se duas entregas
 | `deploy/reverter.sh --listar` | Mostra as implantações registradas. |
 | `deploy/reverter.sh --restaurar-banco <cópia>` | Restaura o banco de uma cópia e reinicia. |
 
-A volta funciona mesmo sem acesso ao remoto, porque o commit já está na pasta de produção.
+A volta funciona mesmo sem acesso ao remoto, porque o commit já está na pasta de produção. Quando a volta troca o código e a pasta tem alteração fora de commit, ela para antes de mexer em qualquer coisa, inclusive no banco, e diz os arquivos.
 
 Voltar o código não volta o banco. Restaurar a cópia apagaria tudo o que foi gravado depois dela, então isso só acontece quando você pede. O que torna isso seguro é a regra de migração do `AGENTS.md`: migração só acrescenta, de modo que a versão anterior do código funciona com o banco novo.
 

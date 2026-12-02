@@ -472,6 +472,112 @@ confere "mas a saída avisa" contem "$saida" "contas de teste"
 confere "a versão nova está no ar" contem "$(saude)" "ok v24"
 rm "$T/dados/contas-falha"
 
+caso "22. Alteração local em arquivo que o commit novo muda barra a entrega sem mexer em nada"
+ANTES=$(no_ar)
+COPIAS=$(ls "$T/dados/copias")
+PROCESSO=$(cat "$T/servico.pid")
+echo "# mexido à mão" >> "$T/prod/app.py"
+V25=$(versao v25)
+implantar
+confere "sai com código 1" igual "$codigo" 1
+confere "diz qual arquivo tem alteração" contem "$saida" "app.py"
+confere "avisa que nada foi alterado" contem "$saida" "Nada foi alterado"
+confere "a produção continua no commit anterior" igual "$(no_ar)" "$ANTES"
+confere "a alteração local continua na pasta" contem "$(tail -n 1 "$T/prod/app.py")" "mexido à mão"
+confere "o serviço não foi reiniciado" igual "$(cat "$T/servico.pid")" "$PROCESSO"
+confere "nenhuma cópia do banco foi feita nem apagada" igual "$(ls "$T/dados/copias")" "$COPIAS"
+confere "o registro não ganhou linha de falha" nao_contem "$(ultima_linha)" "falhou"
+implantar
+confere "repetir sem limpar a pasta dá o mesmo código 1" igual "$codigo" 1
+(cd "$T/prod" && git checkout --quiet -- app.py)
+implantar
+confere "descartada a alteração, a mesma entrega sai com código 0" igual "$codigo" 0
+confere "e vai ao ar" contem "$(saude)" "ok v25"
+
+caso "23. Alteração local em arquivo que o commit novo não muda também barra"
+echo "# mexido à mão" >> "$T/prod/contas.py"
+V26=$(versao v26)
+implantar
+confere "sai com código 1" igual "$codigo" 1
+confere "diz qual arquivo tem alteração" contem "$saida" "contas.py"
+confere "a produção continua no commit anterior" igual "$(no_ar)" "$V25"
+confere "o sistema segue na versão anterior" contem "$(saude)" "ok v25"
+(cd "$T/prod" && git checkout --quiet -- contas.py)
+echo "# preparado" >> "$T/prod/contas.py"
+(cd "$T/prod" && git add contas.py)
+implantar
+confere "alteração já preparada com git add também barra" igual "$codigo" 1
+(cd "$T/prod" && git reset --quiet --hard)
+echo "# mexido à mão" >> "$T/prod/anotação.py"
+(cd "$T/prod" && git add "anotação.py" && G commit --quiet -m "gravado na própria pasta" && echo "# de novo" >> "anotação.py")
+(cd "$T/prod" && deploy/implantar.sh --conferir "$V26") > "$T/saida" 2>&1
+confere "--conferir sai com código 1 na pasta alterada" igual "$?" 1
+confere "e mostra o nome com acento como ele é" contem "$(cat "$T/saida")" "anotação.py"
+(cd "$T/prod" && git checkout --quiet --force --detach "$V25")
+(cd "$T/prod" && deploy/implantar.sh --conferir "$V26") > "$T/saida" 2>&1
+confere "--conferir sai com código 0 na pasta limpa" igual "$?" 0
+confere "e não troca o código" igual "$(no_ar)" "$V25"
+(cd "$T/prod" && deploy/implantar.sh --conferir) > "$T/saida" 2>&1
+confere "--conferir sem commit sai com código 1" igual "$?" 1
+
+caso "24. Arquivo solto só barra quando o commit novo traz algo no mesmo caminho"
+echo "solto" > "$T/prod/novo.txt"
+echo "anotação" > "$T/prod/anotacao.txt"
+echo "do commit" > "$T/dev/novo.txt"
+V27=$(versao v27)
+implantar
+confere "sai com código 1" igual "$codigo" 1
+confere "diz qual arquivo solto está no caminho" contem "$saida" "novo.txt"
+confere "não aponta o arquivo solto que não atrapalha" nao_contem "$saida" "anotacao.txt"
+confere "o arquivo solto não foi trocado" igual "$(cat "$T/prod/novo.txt")" "solto"
+confere "a produção continua no commit anterior" igual "$(no_ar)" "$V25"
+rm "$T/prod/novo.txt"
+touch "$T/prod/.git/index.lock"
+implantar
+confere "recusa do git por outro motivo sai com código 1" igual "$codigo" 1
+confere "e não é relatada como arquivo solto" nao_contem "$saida" "arquivo solto"
+confere "diz que o git recusou a troca" contem "$saida" "O git recusou"
+rm "$T/prod/.git/index.lock"
+implantar
+confere "sem o arquivo no caminho, sai com código 0" igual "$codigo" 0
+confere "e vai ao ar, com o outro arquivo solto ainda na pasta" contem "$(saude)" "ok v27"
+confere "o outro arquivo solto não foi tocado" igual "$(cat "$T/prod/anotacao.txt")" "anotação"
+rm "$T/prod/anotacao.txt"
+
+caso "25. Reversão com a pasta alterada para antes de mexer no banco"
+COPIA=$(ultima_linha | cut -f3)
+grava_nota "gravada depois da cópia"
+NOTAS=$(notas)
+echo "# mexido à mão" >> "$T/prod/app.py"
+reverter --restaurar-banco "$COPIA" "$V25"
+confere "com banco e commit, sai com código 1" igual "$codigo" 1
+confere "diz qual arquivo tem alteração" contem "$saida" "app.py"
+confere "o banco não foi restaurado" igual "$(notas)" "$NOTAS"
+confere "o código continua no commit que estava no ar" igual "$(no_ar)" "$V27"
+reverter
+confere "a volta simples também sai com código 1" igual "$codigo" 1
+confere "o sistema segue na versão que estava no ar" contem "$(saude)" "ok v27"
+(cd "$T/prod" && git checkout --quiet -- app.py)
+reverter
+confere "descartada a alteração, a volta sai com código 0" igual "$codigo" 0
+confere "e o sistema volta à versão anterior" contem "$(saude)" "ok v25"
+
+caso "26. Commit com o mesmo conteúdo do que está no ar passa com a pasta alterada"
+(cd "$T/dev" && G fetch --quiet origin)
+IGUAL=$(cd "$T/dev" && G commit-tree "$V25^{tree}" -p origin/main -m "Volta a main ao conteúdo de v25")
+(cd "$T/dev" && G push --quiet origin "$IGUAL":main && G fetch --quiet origin && G reset --quiet --hard origin/main)
+echo "# mexido à mão" >> "$T/prod/app.py"
+implantar "$IGUAL"
+confere "a sincronização sai com código 0" igual "$codigo" 0
+confere "a pasta fica no commit de sincronização" igual "$(no_ar)" "$IGUAL"
+confere "a alteração local continua na pasta, como estava" contem "$(tail -n 1 "$T/prod/app.py")" "mexido à mão"
+NOTAS=$(notas)
+grava_nota "gravada depois da cópia"
+reverter --restaurar-banco "$(ultima_linha | cut -f3)"
+confere "restaurar só o banco, sem trocar código, segue com a pasta alterada" igual "$codigo" 0
+confere "e o banco volta ao que era na cópia" igual "$(notas)" "$NOTAS"
+(cd "$T/prod" && git checkout --quiet -- app.py)
+
 # ---------------------------------------------------------------- resultado
 
 echo

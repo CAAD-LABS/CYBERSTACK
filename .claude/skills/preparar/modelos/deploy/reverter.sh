@@ -52,6 +52,11 @@ elif [ -z "$alvo" ]; then
 fi
 alvo=$(git rev-parse "$alvo^{commit}")
 
+# Pasta com alteração local barra a troca do código aqui, antes de qualquer mudança:
+# depois de restaurar o banco, parar na troca deixaria a volta pela metade. Quando o
+# código não muda, a conferência passa direto.
+deploy/implantar.sh --conferir "$alvo" || exit 1
+
 if [ -n "$banco_a_restaurar" ]; then
   seguranca="$BACKUPS/$(date +%Y%m%d-%H%M%S)-antes-de-restaurar.db"
   python3 - "$BANCO" "$seguranca" "$banco_a_restaurar" <<'PY'

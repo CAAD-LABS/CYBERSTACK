@@ -5,8 +5,11 @@
 #
 # Uso: deploy/implantar.sh [commit]     sem argumento: ponta de origin/$RAMO
 #      deploy/implantar.sh --reiniciar  só reinicia o serviço e verifica
+#      deploy/implantar.sh --conferir <commit>
+#                                       só confere se a pasta aceita o commit; não muda nada
 # Saída: 0 implantado ou nada a fazer | 2 falhou e voltou ao anterior | 3 fora do ar
-#        1 parou antes de trocar o código: nada mudou em produção
+#        1 parou antes de trocar o código: nada mudou em produção. É também a saída
+#          quando a pasta tem alteração que não está em commit.
 # O corpo fica em uma função para o bash ler o arquivo inteiro antes de executar:
 # a implantação troca este próprio arquivo no meio do caminho.
 set -euo pipefail
@@ -75,6 +78,48 @@ principal() {
     eval "$REINICIAR"
   }
 
+  # pasta_limpa <commit>: confere que a pasta está como a última implantação deixou.
+  # Alteração local em arquivo que o commit muda faria o checkout falhar, o que
+  # passaria por implantação quebrada; em outro arquivo, iria ao ar junto, sem aviso.
+  # Arquivo solto só atrapalha quando o commit traz algo no mesmo caminho: o ensaio
+  # do read-tree acusa esse caso, como o checkout acusaria, sem tocar em nada.
+  # Commit com o mesmo conteúdo do que está na pasta não troca arquivo nenhum e passa
+  # direto: é o caso do commit que sincroniza a principal. Commit feito na própria
+  # pasta, que está em commit solto, sai do ar na troca: por isso a mensagem manda
+  # levar a alteração à principal, e não gravar ali.
+  pasta_limpa() {
+    local alterados recusa
+    git diff --quiet HEAD "$1" 2> /dev/null && return 0
+    alterados=$(git -c core.quotePath=false status --porcelain --untracked-files=no) || return 1
+    if [ -n "$alterados" ]; then
+      echo "A pasta de produção tem alteração que não está em commit:" >&2
+      echo "$alterados" >&2
+      echo "Leve a alteração à principal pelo caminho normal ou descarte, e rode de novo. Nada foi alterado." >&2
+      return 1
+    fi
+    if ! recusa=$(LC_ALL=C git read-tree --dry-run -u -m HEAD "$1" 2>&1); then
+      case "$recusa" in
+        *"Untracked working tree file"*)
+          echo "A pasta de produção tem arquivo solto no caminho de um arquivo que o commit ${1:0:8} traz:" >&2
+          echo "$recusa" >&2
+          echo "Mova ou apague o arquivo e rode de novo. Nada foi alterado." >&2 ;;
+        *)
+          echo "O git recusou a troca do código para ${1:0:8}. Nada foi alterado." >&2
+          echo "$recusa" >&2 ;;
+      esac
+      return 1
+    fi
+  }
+
+  if [ "${1:-}" = "--conferir" ]; then
+    alvo=$(git rev-parse --quiet --verify "${2:-}^{commit}") || {
+      echo "Commit não encontrado: ${2:-}." >&2
+      exit 1
+    }
+    pasta_limpa "$alvo" || exit 1
+    exit 0
+  fi
+
   if [ "${1:-}" = "--reiniciar" ]; then
     eval "$REINICIAR"
     if saudavel; then echo "Serviço reiniciado e respondendo."; exit 0; fi
@@ -100,6 +145,7 @@ principal() {
     echo "Nada a implantar: a produção já está em ${novo:0:8}."
     exit 0
   fi
+  pasta_limpa "$novo" || exit 1
 
   carimbo=$(date +%Y%m%d-%H%M%S)
 
